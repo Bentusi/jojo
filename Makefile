@@ -3,14 +3,27 @@ NODE  ?= node
 NPM   ?= npm
 FILE  ?=
 
-.PHONY: help install deps build binary all check typecheck test smoke run run-binary link clean distclean version
+# 最低 Node 版本：dist/jojo.js 与 dist/jojo-standalone.mjs 需要 20；
+# SEA 原生二进制（node --build-sea）需要 25.5。
+MIN_NODE     ?= 20
+MIN_NODE_SEA ?= 25.5
+
+# 依赖安装戳放在 node_modules 内部：make distclean 或手工删除 node_modules 后
+# 戳文件随之消失，下一个构建目标会自动重装。
+DEPS_STAMP   := node_modules/.jojo-deps.stamp
+LOCKFILE     := $(wildcard package-lock.json)
+# dist/jojo.js 用 esbuild 的 packages:"external"，运行时依赖仍需 node_modules。
+REQUIRED_PACKAGES := esbuild tsx typescript ink react react-reconciler string-width
+
+.PHONY: help install deps deps-check build binary all check typecheck test smoke run run-binary link clean distclean version
 
 help:
 	@printf '%s\n' \
 	  'JOJO — Makefile 目标:' \
-	  '  make install       安装依赖（含 devDependencies）' \
-	  '  make build         构建 dist/jojo.js（依赖 node_modules）' \
-	  '  make binary        构建原生可执行文件 dist/jojo、单文件 JS 与 release 压缩包' \
+	  '  make install       安装依赖（含 devDependencies）并校验 esbuild 可用' \
+	  '  make deps-check    打印依赖与环境状态（不安装）' \
+	  '  make build         构建 dist/jojo.js（依赖缺失时自动先安装）' \
+	  '  make binary        构建 dist/jojo 原生可执行文件、单文件 JS 与 release 压缩包' \
 	  '  make all           等价于 make build binary' \
 	  '  make typecheck     TypeScript 类型检查' \
 	  '  make test          运行单元/交互测试' \
@@ -21,30 +34,67 @@ help:
 	  '  make link          npm link，安装全局 jojo 命令' \
 	  '  make clean         清理构建产物 dist/ release/ 与临时文件' \
 	  '  make distclean     清理构建产物并删除 node_modules' \
-	  '  make version       打印当前版本'
+	  '  make version       打印当前版本' \
+	  '' \
+	  '所有构建目标都会先确保依赖就绪；package.json 或 package-lock.json 变更后也会重装。'
+
+# 工具存在性 + Node 版本前置检查（消息文本不要用半角逗号，会被 $(call) 切分）。
+check_node = command -v "$(NODE)" >/dev/null 2>&1 || { echo "ERROR: 找不到 node（NODE=$(NODE)）。请先安装 Node.js >= $(MIN_NODE)，例如 pacman -S --needed nodejs npm"; exit 127; }; \
+	"$(NODE)" -e 'const [M,m]=process.versions.node.split(".").map(Number),[N,p]="$(1)".split(".").map(Number);if(M<N||(M===N&&m<p)){console.error("ERROR: 需要 Node.js >= $(1)（当前 "+process.versions.node+"）— $(2)");process.exit(1);}'
+
+require_npm = command -v "$(NPM)" >/dev/null 2>&1 || { echo "ERROR: 找不到 npm（NPM=$(NPM)）。请安装 npm，例如 pacman -S --needed npm"; exit 127; }
+
+# 安装后校验：依赖目录齐全，且 esbuild 的原生二进制真的能跑
+# （npm 的 install-scripts 策略会拦截 esbuild 的 postinstall）。
+verify_deps = for p in $(REQUIRED_PACKAGES); do [ -d "node_modules/$$p" ] || { echo "ERROR: node_modules 中缺少依赖 $$p（安装不完整？）"; exit 1; }; done; "$(NODE)" -e 'import("esbuild").then(m=>m.transformSync("const x: number = 1",{loader:"ts"})).catch(()=>process.exit(1))' || { echo "ERROR: esbuild 无法执行（原生二进制缺失或被 npm install-scripts 策略拦截）。请执行: $(NPM) rebuild esbuild；必要时 $(NPM) install-scripts approve esbuild"; exit 1; }
 
 install:
-	$(NPM) install --include=dev
+	@$(call require_npm)
+	@$(call check_node,$(MIN_NODE),npm 自身也需要 node 才能运行)
+	$(NPM) install --include=dev || { echo "ERROR: $(NPM) install 失败（检查网络或 registry 配置）"; exit 1; }
+	@$(call verify_deps)
+	@touch $(DEPS_STAMP)
 
 deps: install
 
-build:
+$(DEPS_STAMP): package.json $(LOCKFILE)
+	@printf '==> 依赖未就绪（node_modules 缺失或依赖声明已变更）— 自动安装中…\n'
+	@$(call require_npm)
+	@$(call check_node,$(MIN_NODE),npm 自身也需要 node 才能运行)
+	@$(NPM) install --include=dev || { echo "ERROR: $(NPM) install 失败（检查网络或 registry 配置）"; exit 1; }
+	@$(call verify_deps)
+	@touch $@
+
+deps-check:
+	@printf 'node=%s (%s)  npm=%s\n' \
+	  "$(shell command -v $(NODE) 2>/dev/null || echo MISSING)" \
+	  "$(shell $(NODE) -v 2>/dev/null || echo '-')" \
+	  "$(shell command -v $(NPM) 2>/dev/null || echo MISSING)"
+	@if [ -f "$(DEPS_STAMP)" ]; then echo "deps=ready — 校验 $(REQUIRED_PACKAGES) 与 esbuild 原生二进制"; $(call verify_deps) && echo "deps=ok"; else echo "deps=missing — 运行 make install（make build/binary/test 也会自动安装）"; fi
+
+build: $(DEPS_STAMP)
+	@$(call check_node,$(MIN_NODE),构建 dist/jojo.js 需要 node 运行 esbuild)
 	$(NPM) run build
 
-binary:
+binary: $(DEPS_STAMP)
+	@$(call check_node,$(MIN_NODE),构建原生可执行文件需要 node 运行 esbuild)
+	@$(call check_node,$(MIN_NODE_SEA),SEA 无法生成 dist/jojo；可改为 make build 后用 node dist/jojo.js 运行，或直接执行 node scripts/build-binary.mjs 取得 dist/jojo-standalone.mjs（该脚本在 SEA 失败前已写出单文件包）)
 	$(NPM) run build:binary
 
 all: build binary
 
-typecheck:
+typecheck: $(DEPS_STAMP)
+	@$(call check_node,$(MIN_NODE),类型检查需要 node 运行 tsc)
 	$(NPM) run typecheck
 
-test:
+test: $(DEPS_STAMP)
+	@$(call check_node,$(MIN_NODE),测试需要 node 运行 tsx)
 	$(NPM) test
 
 check: typecheck test
 
 smoke: all
+	@command -v tmux >/dev/null 2>&1 || { echo "ERROR: make smoke 需要 tmux（pacman -S --needed tmux）"; exit 127; }
 	$(NPM) run smoke
 
 run: build
@@ -53,7 +103,7 @@ run: build
 run-binary: binary
 	./dist/jojo $(FILE)
 
-link:
+link: build
 	$(NPM) link
 
 version:

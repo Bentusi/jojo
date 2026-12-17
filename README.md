@@ -29,7 +29,8 @@
 
 ```bash
 make help          # 查看所有目标
-make install       # 安装依赖（含 devDependencies）
+make install       # 安装依赖（含 devDependencies）并校验 esbuild 可用
+make deps-check    # 打印 node/npm 与依赖状态（不安装）
 make build         # 构建 dist/jojo.js
 make binary        # 构建 dist/jojo 原生可执行文件、dist/jojo-standalone.mjs 与 release/ 压缩包
 make all           # build + binary
@@ -43,6 +44,8 @@ make distclean     # clean 并删除 node_modules
 ```
 
 `make run` 默认使用 `node dist/jojo.js`；`make run-binary` 会先构建再执行 `./dist/jojo`。`make binary` 需要 Node.js ≥ 25.5（当前环境 Node 26.13.1）。
+
+所有构建类目标（`build` / `binary` / `typecheck` / `test` / `smoke` / `run` / `link`）都会先确保依赖就绪：`node_modules` 缺失，或 `package.json` / `package-lock.json` 比安装戳 `node_modules/.jojo-deps.stamp` 更新时，会自动执行 `npm install --include=dev` 并校验依赖齐全、esbuild 原生二进制可用（npm 的 install-scripts 策略可能拦截 esbuild 的 postinstall，此时用 `npm rebuild esbuild` 修复），因此全新克隆的仓库直接 `make all` 即可。`make clean` 保留依赖，`make distclean` 会连同 `node_modules` 一起删除。缺少 `node` / `npm`、Node 版本过低（构建 < 20，SEA < 25.5）或缺少 `tmux` 时，Makefile 会先给出带修复命令的错误提示，而不是抛 `ERR_MODULE_NOT_FOUND`。
 
 ## 安装与运行
 
