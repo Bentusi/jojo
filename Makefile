@@ -31,7 +31,7 @@ help:
 	  '  make smoke         tmux 端到端冒烟测试（原生二进制）' \
 	  '  make run           运行 dist/jojo.js（可用 FILE=xxx.org）' \
 	  '  make run-binary    构建并运行原生可执行文件' \
-	  '  make link          npm link，安装全局 jojo 命令' \
+	  '  make link          把 jojo 命令链接到 ~/.local/bin（需该目录在 PATH 中）' \
 	  '  make clean         清理构建产物 dist/ release/ 与临时文件' \
 	  '  make distclean     清理构建产物并删除 node_modules' \
 	  '  make version       打印当前版本' \
@@ -54,6 +54,7 @@ install:
 	$(NPM) install --include=dev || { echo "ERROR: $(NPM) install 失败（检查网络或 registry 配置）"; exit 1; }
 	@$(call verify_deps)
 	@touch $(DEPS_STAMP)
+	@echo "deps=ok — 依赖安装完成（esbuild 及运行时依赖校验通过）"
 
 deps: install
 
@@ -64,6 +65,7 @@ $(DEPS_STAMP): package.json $(LOCKFILE)
 	@$(NPM) install --include=dev || { echo "ERROR: $(NPM) install 失败（检查网络或 registry 配置）"; exit 1; }
 	@$(call verify_deps)
 	@touch $@
+	@echo "deps=ok — 依赖安装完成（esbuild 及运行时依赖校验通过）"
 
 deps-check:
 	@printf 'node=%s (%s)  npm=%s\n' \
@@ -104,7 +106,10 @@ run-binary: binary
 	./dist/jojo $(FILE)
 
 link: build
-	$(NPM) link
+	@mkdir -p "$(HOME)/.local/bin"
+	@ln -sfn "$(CURDIR)/dist/jojo.js" "$(HOME)/.local/bin/jojo"
+	@echo "已链接: $(HOME)/.local/bin/jojo -> $(CURDIR)/dist/jojo.js"
+	@echo "确保 $(HOME)/.local/bin 在你的 PATH 中，然后即可直接运行 jojo"
 
 version:
 	@$(NODE) -e "console.log(JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version)"
