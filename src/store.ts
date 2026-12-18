@@ -168,6 +168,8 @@ export class JojoStore {
 
   mode: Mode = 'welcome';
   doc: DocState | null = null;
+  /** All open buffers; `doc` always points at the active one. */
+  buffers: DocState[] = [];
   overlay: Overlay | null = null;
   pendingKeys: string[] = [];
   message: { text: string; tone: 'info' | 'success' | 'error' } | null = null;
@@ -175,6 +177,8 @@ export class JojoStore {
   busy: string | null = null;
 
   recents: string[] = [];
+  /** Currently highlighted recent file on the welcome screen (0-based). */
+  welcomeSelected = 0;
   private state: PersistentState;
   todoCfg: TodoConfig;
   orgFiles: OrgFileInfo[] = [];
@@ -207,8 +211,7 @@ export class JojoStore {
           this.message = { text: `Cannot open ${p}: ${err instanceof Error ? err.message : String(err)}`, tone: 'error' };
         }
       } else {
-        this.doc = this.makeDoc(p, [''], false);
-        this.todoCfg = parseTodoConfigFromLines([]);
+        this.openDoc(this.makeDoc(p, [''], false));
         this.mode = 'welcome';
       }
     }
@@ -261,7 +264,7 @@ export class JojoStore {
       goalCol: null,
       selection: null,
       markActive: false,
-      folds: new Set(),
+      folds: this.defaultFolds(safeLines),
       modified,
       undoStack: [],
       redoStack: [],
@@ -269,35 +272,61 @@ export class JojoStore {
     };
   }
 
+  /** Every heading with a subtree starts folded when a document is opened. */
+  private defaultFolds(lines: string[]): Set<number> {
+    const folds = new Set<number>();
+    for (let i = 0; i < lines.length; i++) {
+      if (parseHeading(lines[i] ?? '') && headingHasChildren(lines, i)) folds.add(i);
+    }
+    return folds;
+  }
+
+  private isPristineScratch(doc: DocState): boolean {
+    return doc.path === null && !doc.modified && doc.isNew === true && doc.lines.length === 1 && doc.lines[0] === '';
+  }
+
+  /** Add a new buffer and make it active. */
+  private openDoc(doc: DocState): void {
+    if (!this.isPristineScratch(doc)) {
+      // Drop the transient empty scratch buffer once a real buffer is opened.
+      for (let i = this.buffers.length - 1; i >= 0; i--) {
+        const b = this.buffers[i];
+        if (b && b !== doc && this.isPristineScratch(b)) this.buffers.splice(i, 1);
+      }
+    }
+    if (!this.buffers.includes(doc)) this.buffers.push(doc);
+    this.activateBuffer(doc);
+  }
+
+  /** Make an already-open buffer active and refresh per-buffer state. */
+  private activateBuffer(doc: DocState): void {
+    this.doc = doc;
+    this.todoCfg = parseTodoConfigFromLines(doc.lines);
+    this.resetView();
+    this.resyncClock();
+    this.ensureCursorVisible(doc);
+  }
+
   private loadFileInternal(path: string, opts: { silent?: boolean; touch?: boolean } = {}): void {
     const p = resolveUserPath(path);
-    let lines: string[];
-    if (existsSync(p)) {
-      lines = readOrgLines(p);
+    const existing = this.buffers.find((b) => b.path === p);
+    const exists = existsSync(p);
+    if (existing) {
+      this.activateBuffer(existing);
     } else {
-      lines = [''];
+      const lines = exists ? readOrgLines(p) : [''];
+      const doc = this.makeDoc(p, lines, false, !exists);
+      this.openDoc(doc);
     }
-    this.doc = this.makeDoc(p, lines, false, !existsSync(p));
-    this.todoCfg = parseTodoConfigFromLines(lines);
-    this.activeClock = null;
-    if (existsSync(p)) {
-      const open = findOpenClock(lines);
-      if (open) {
-        const h = findHeadingAtOrBefore(lines, open.line, this.todoCfg.keywords);
-        this.activeClock = {
-          line: open.line,
-          headingLine: h?.line ?? 0,
-          startMs: open.startMs,
-        };
-      }
-      if (opts.touch !== false) {
-        this.state = touchRecent(this.state, p);
-        this.recents = this.state.recentFiles;
-      }
+    if (exists && opts.touch !== false) {
+      this.state = touchRecent(this.state, p);
+      this.recents = this.state.recentFiles;
     }
-    this.resetView();
     if (!opts.silent) {
-      this.setMessage(`Opened ${displayPath(p)}`, 'info');
+      this.setMessage(
+        exists ? `Opened ${displayPath(p)}` : `New file: ${displayPath(p)} (not written until saved)`,
+        'info',
+      );
       this.emit();
     }
   }
@@ -308,6 +337,7 @@ export class JojoStore {
       this.mode = 'editor';
       this.overlay = null;
       this.pendingKeys = [];
+      this.ensureCursorVisible(this.doc!);
     } catch (err) {
       this.setMessage(`Cannot open ${path}: ${err instanceof Error ? err.message : String(err)}`, 'error');
       this.emit();
@@ -323,43 +353,8 @@ export class JojoStore {
 
   openPathWithConfirm(path: string): void {
     const p = resolveUserPath(path);
-    if (this.doc?.modified) {
-      this.overlay = {
-        kind: 'confirm',
-        message: `Save changes to ${this.doc.path ? displayPath(this.doc.path) : 'untitled'} before opening ${displayPath(p)}?`,
-        selected: 0,
-        options: [
-          {
-            label: 'Save',
-            key: 'y',
-            tone: 'primary',
-            action: () => {
-              this.overlay = null;
-              this.save(() => this.loadFile(p));
-            },
-          },
-          {
-            label: 'Discard',
-            key: 'n',
-            tone: 'danger',
-            action: () => {
-              this.overlay = null;
-              this.loadFile(p);
-            },
-          },
-          {
-            label: 'Cancel',
-            key: 'c',
-            action: () => {
-              this.overlay = null;
-              this.emit();
-            },
-          },
-        ],
-      };
-      this.emit();
-      return;
-    }
+    // Buffers are kept open: opening another file switches to it (or reuses
+    // the existing buffer for that path) instead of discarding the current one.
     this.loadFile(p);
   }
 
@@ -372,11 +367,9 @@ export class JojoStore {
       this.loadFileInternal(path);
     } else {
       const heading = `* ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][now.getDay()]}`;
-      this.doc = this.makeDoc(path, [heading, ''], true, true);
-      this.todoCfg = parseTodoConfigFromLines(this.doc.lines);
-      this.activeClock = null;
-      this.resetView();
-      this.doc.cursor = { line: 1, col: 0 };
+      const doc = this.makeDoc(path, [heading, ''], true, true);
+      doc.cursor = { line: 1, col: 0 };
+      this.openDoc(doc);
       this.setMessage(`New note: ${displayPath(path)}`, 'info');
     }
     this.mode = 'editor';
@@ -408,10 +401,7 @@ export class JojoStore {
         this.loadFile(p);
         return;
       }
-      this.doc = this.makeDoc(p, [''], false, true);
-      this.todoCfg = parseTodoConfigFromLines([]);
-      this.activeClock = null;
-      this.resetView();
+      this.openDoc(this.makeDoc(p, [''], false, true));
       this.mode = 'editor';
       this.setMessage(`New file: ${displayPath(p)} (not written until saved)`, 'info');
       this.emit();
@@ -454,15 +444,9 @@ export class JojoStore {
     this.overlay = null;
     this.pendingKeys = [];
     if (!this.doc) {
-      const last = this.recents.find((p) => existsSync(p));
-      if (last) {
-        this.loadFileInternal(last, { touch: false });
-      } else {
-        this.doc = this.makeDoc(null, [''], false, true);
-        this.todoCfg = parseTodoConfigFromLines([]);
-        this.activeClock = null;
-        this.resetView();
-      }
+      // Do not auto-open the last recent file on startup; only open a file
+      // when the user explicitly picks it from the welcome screen.
+      this.openDoc(this.makeDoc(null, [''], false, true));
     }
     this.ensureCursorVisible(this.doc!);
     this.emit();
@@ -474,17 +458,21 @@ export class JojoStore {
 
   save(onDone?: () => void): void {
     if (!this.doc) return;
-    if (!this.doc.path) {
-      this.promptSaveAs(onDone);
+    this.saveBuffer(this.doc, onDone);
+  }
+
+  private saveBuffer(doc: DocState, onDone?: () => void): void {
+    if (!doc.path) {
+      this.promptSaveAsFor(doc, onDone);
       return;
     }
     try {
-      writeOrgLines(this.doc.path, this.doc.lines);
-      this.doc.modified = false;
-      this.doc.isNew = false;
-      this.state = touchRecent(this.state, this.doc.path);
+      writeOrgLines(doc.path, doc.lines);
+      doc.modified = false;
+      doc.isNew = false;
+      this.state = touchRecent(this.state, doc.path);
       this.recents = this.state.recentFiles;
-      this.setMessage(`Saved ${displayPath(this.doc.path)}`, 'success');
+      this.setMessage(`Saved ${displayPath(doc.path)}`, 'success');
       this.emit();
       onDone?.();
     } catch (err) {
@@ -495,11 +483,16 @@ export class JojoStore {
 
   promptSaveAs(onDone?: () => void): void {
     if (!this.doc) return;
-    const def = displayPath(this.doc.path ?? join(orgDir(), 'notes.org'));
+    this.promptSaveAsFor(this.doc, onDone);
+  }
+
+  private promptSaveAsFor(doc: DocState, onDone?: () => void): void {
+    const baseDir = doc.path ? dirname(doc.path) : orgDir();
+    const def = displayPath(doc.path ?? join(orgDir(), 'notes.org'));
     this.prompt('Write file: ', def, (value) => {
       const raw = value.trim();
       if (!raw) return;
-      const p = resolveUserPath(raw, this.promptBaseDir());
+      const p = resolveUserPath(raw, baseDir);
       try {
         if (existsSync(p) && statSync(p).isDirectory()) {
           this.setMessage('Path is a directory', 'error');
@@ -509,11 +502,11 @@ export class JojoStore {
       } catch {
         // ignore
       }
-      if (this.doc) this.doc.path = p;
-      this.save(onDone);
+      doc.path = p;
+      this.saveBuffer(doc, onDone);
     }, undefined, {
       replaceOnType: true,
-      complete: (v) => completePath(v, this.promptBaseDir()),
+      complete: (v) => completePath(v, baseDir),
     });
   }
 
@@ -522,18 +515,94 @@ export class JojoStore {
   }
 
   requestQuit(): void {
-    if (this.mode === 'welcome' && !this.doc) {
+    if (this.mode === 'welcome' && !this.doc && this.buffers.length === 0) {
       this.exit();
       return;
     }
     if (this.activeClock) {
       this.clockOut();
     }
-    if (this.doc?.modified) {
-      const name = this.doc.path ? displayPath(this.doc.path) : 'untitled buffer';
+    this.promptQuitNextDirty(new Set());
+  }
+
+  private promptQuitNextDirty(skip: Set<DocState>): void {
+    const dirty = this.buffers.find((b) => b.modified && !skip.has(b));
+    if (!dirty) {
+      this.exit();
+      return;
+    }
+    const name = dirty.path ? displayPath(dirty.path) : 'untitled buffer';
+    this.overlay = {
+      kind: 'confirm',
+      message: `Save changes to ${name}?`,
+      selected: 0,
+      options: [
+        {
+          label: 'Save',
+          key: 'y',
+          tone: 'primary',
+          action: () => {
+            this.overlay = null;
+            this.saveBuffer(dirty, () => this.promptQuitNextDirty(skip));
+          },
+        },
+        {
+          label: "Don't Save",
+          key: 'n',
+          tone: 'danger',
+          action: () => {
+            this.overlay = null;
+            skip.add(dirty);
+            this.promptQuitNextDirty(skip);
+          },
+        },
+        {
+          label: 'Cancel',
+          key: 'c',
+          action: () => {
+            this.overlay = null;
+            this.emit();
+          },
+        },
+      ],
+    };
+    this.emit();
+  }
+
+  // -------------------------------------------------------------------------
+  // Buffer switching / closing
+  // -------------------------------------------------------------------------
+
+  private bufferLabel(doc: DocState): string {
+    return doc.path ? displayPath(doc.path) : 'untitled';
+  }
+
+  /** C-x o: switch to the next open buffer. */
+  otherBuffer(): void {
+    if (this.buffers.length === 0) return;
+    if (this.buffers.length === 1) {
+      this.setMessage('Only one buffer open', 'info');
+      this.emit();
+      return;
+    }
+    const idx = this.doc ? this.buffers.indexOf(this.doc) : -1;
+    const next = this.buffers[(idx + 1 + this.buffers.length) % this.buffers.length];
+    if (!next || next === this.doc) return;
+    this.activateBuffer(next);
+    this.mode = 'editor';
+    this.setMessage(`Switched to ${this.bufferLabel(next)}`, 'info');
+    this.emit();
+  }
+
+  /** C-x k: close the current buffer, prompting if it has unsaved changes. */
+  killBuffer(): void {
+    const doc = this.doc;
+    if (!doc) return;
+    if (doc.modified) {
+      const name = doc.path ? displayPath(doc.path) : 'untitled buffer';
       this.overlay = {
         kind: 'confirm',
-        message: `Save changes to ${name}?`,
+        message: `Save changes to ${name} before closing?`,
         selected: 0,
         options: [
           {
@@ -542,7 +611,7 @@ export class JojoStore {
             tone: 'primary',
             action: () => {
               this.overlay = null;
-              this.save(() => this.exit());
+              this.saveBuffer(doc, () => this.doKillBuffer(doc));
             },
           },
           {
@@ -551,7 +620,7 @@ export class JojoStore {
             tone: 'danger',
             action: () => {
               this.overlay = null;
-              this.exit();
+              this.doKillBuffer(doc);
             },
           },
           {
@@ -567,7 +636,32 @@ export class JojoStore {
       this.emit();
       return;
     }
-    this.exit();
+    this.doKillBuffer(doc);
+  }
+
+  private doKillBuffer(doc: DocState): void {
+    const idx = this.buffers.indexOf(doc);
+    if (idx >= 0) this.buffers.splice(idx, 1);
+    if (this.doc !== doc) {
+      this.emit();
+      return;
+    }
+    const closed = this.bufferLabel(doc);
+    const next = this.buffers.length > 0 ? this.buffers[Math.min(idx, this.buffers.length - 1)] : null;
+    if (next) {
+      this.activateBuffer(next);
+      this.mode = 'editor';
+      this.setMessage(`Closed ${closed} · Switched to ${this.bufferLabel(next)}`, 'info');
+    } else {
+      this.doc = null;
+      this.todoCfg = parseTodoConfigFromLines([]);
+      this.activeClock = null;
+      this.resetView();
+      this.message = null;
+      this.mode = 'welcome';
+      this.welcomeSelected = 0;
+    }
+    this.emit();
   }
 
   exit(): void {
@@ -2124,6 +2218,8 @@ export class JojoStore {
       { id: 'find-file', name: 'find-file', keys: 'C-x C-f', description: 'Open a file by path', run: () => this.findFilePrompt() },
       { id: 'new-file', name: 'new-file', keys: 'C-x C-n', description: 'Create a new org buffer', run: () => this.newFilePrompt() },
       { id: 'open-file-picker', name: 'open-file-picker', keys: 'C-x C-d', description: 'Browse org files in ~/org', run: () => this.openFilePicker() },
+      { id: 'other-buffer', name: 'other-buffer', keys: 'C-x o', description: 'Switch to the next open buffer', run: () => this.otherBuffer() },
+      { id: 'kill-buffer', name: 'kill-buffer', keys: 'C-x k', description: 'Close the current buffer', run: () => this.killBuffer() },
       { id: 'agenda', name: 'org-agenda', keys: 'C-c C-a', description: 'Show agenda across ~/org', run: () => this.openAgenda() },
       { id: 'cycle-todo', name: 'org-todo', keys: 'C-c C-t', description: 'Cycle TODO state on heading', run: () => this.cycleTodoAtCursor() },
       { id: 'set-tags', name: 'org-set-tags', keys: 'C-c C-q', description: 'Edit heading tags', run: () => this.setTagsPrompt() },
@@ -2191,6 +2287,7 @@ export class JojoStore {
     this.mode = 'welcome';
     this.overlay = null;
     this.pendingKeys = [];
+    this.welcomeSelected = 0;
     this.emit();
   }
 
@@ -2321,10 +2418,7 @@ export class JojoStore {
   }
 
   private makeScratch(): void {
-    this.doc = this.makeDoc(null, [''], false, true);
-    this.todoCfg = parseTodoConfigFromLines([]);
-    this.activeClock = null;
-    this.resetView();
+    this.openDoc(this.makeDoc(null, [''], false, true));
   }
 
   agendaMove(delta: number): void {
@@ -2343,38 +2437,8 @@ export class JojoStore {
   }
 
   jumpToAgendaEntry(entry: AgendaEntry): void {
-    const doc = this.doc;
-    const target = resolveUserPath(entry.file);
-    if (doc?.modified && doc.path !== target) {
-      this.overlay = {
-        kind: 'confirm',
-        message: `Save ${doc.path ? displayPath(doc.path) : 'current buffer'} before jumping to ${displayPath(target)}?`,
-        selected: 0,
-        options: [
-          {
-            label: 'Save',
-            key: 'y',
-            tone: 'primary',
-            action: () => {
-              this.overlay = null;
-              this.save(() => this.doJumpToAgenda(entry));
-            },
-          },
-          {
-            label: 'Discard',
-            key: 'n',
-            tone: 'danger',
-            action: () => {
-              this.overlay = null;
-              this.doJumpToAgenda(entry);
-            },
-          },
-          { label: 'Cancel', key: 'c', action: () => { this.overlay = null; this.emit(); } },
-        ],
-      };
-      this.emit();
-      return;
-    }
+    // Jumping to an entry opens/switches to its buffer and keeps the current
+    // buffer open (with any unsaved edits intact).
     this.doJumpToAgenda(entry);
   }
 
@@ -2416,12 +2480,12 @@ export class JojoStore {
       this.routePaste(norm.printable);
       return;
     }
-    if (this.mode === 'welcome') {
-      this.handleWelcomeKey(norm);
-      return;
-    }
     if (this.overlay) {
       this.handleOverlayKey(norm);
+      return;
+    }
+    if (this.mode === 'welcome') {
+      this.handleWelcomeKey(norm);
       return;
     }
     if (this.mode === 'agenda') {
@@ -2476,24 +2540,113 @@ export class JojoStore {
   }
 
   private handleWelcomeKey(norm: NormalizedKey): void {
-    if (norm.token === 'C-c') {
+    const t = norm.token;
+    if (this.pendingKeys.length > 0) {
+      if (t === 'ESC' || t === 'C-g') {
+        this.pendingKeys = [];
+        this.setMessage('Quit', 'info');
+        this.emit();
+        return;
+      }
+      const seq = [...this.pendingKeys, t].join(' ');
+      const res = this.dispatchChord(seq);
+      if (this.message && /^(?:C-[xc])(?: C-x)?-$/.test(this.message.text)) {
+        this.message = null;
+      }
+      if (res === 'prefix') {
+        this.pendingKeys.push(t);
+      } else {
+        this.pendingKeys = [];
+        if (res === 'unknown') this.setMessage(`${seq} is not bound`, 'error');
+      }
+      this.emit();
+      return;
+    }
+    if (t === 'C-x') {
+      this.pendingKeys = ['C-x'];
+      this.setMessage('C-x-', 'info');
+      this.emit();
+      return;
+    }
+    if (t === 'C-c') {
       this.requestQuit();
+      return;
+    }
+    if (t === 'UP' || t === 'k' || t === 'C-p') {
+      if (this.recents.length > 0) this.welcomeMove(-1);
+      return;
+    }
+    if (t === 'DOWN' || t === 'j' || t === 'C-n') {
+      if (this.recents.length > 0) this.welcomeMove(1);
       return;
     }
     if (norm.printable && /^[1-9]$/.test(norm.printable)) {
       const idx = Number(norm.printable) - 1;
-      const file = this.recents[idx];
-      if (file && existsSync(file)) {
-        this.loadFileInternal(file);
-        this.mode = 'editor';
-        this.overlay = null;
-        this.pendingKeys = [];
-        this.ensureCursorVisible(this.doc!);
-        this.emit();
+      if (this.openWelcomeIndex(idx)) return;
+    }
+    if (t === 'RET' || t === 'C-m') {
+      if (this.openWelcomeIndex(this.welcomeSelected)) return;
+      if (this.doc) {
+        this.welcomeDismiss();
         return;
       }
+      // No recent files to open: stay on the welcome screen rather than
+      // silently creating a new empty file.
+      return;
     }
-    this.welcomeDismiss();
+    // A file passed on the command line is already loaded; any key enters it.
+    if (this.doc) {
+      this.welcomeDismiss();
+      return;
+    }
+    // When recent files exist, keep focus on the list instead of opening a
+    // new file by default. Only fall back to a scratch buffer when there is
+    // no history to select from.
+    if (this.recents.length === 0) {
+      this.welcomeDismiss();
+    }
+  }
+
+  private welcomeRecents(): string[] {
+    return this.recents.slice(0, 5);
+  }
+
+  private welcomeMove(delta: number): void {
+    const count = this.welcomeRecents().length;
+    if (count === 0) return;
+    const next = clamp(this.welcomeSelected + delta, 0, count - 1);
+    if (next === this.welcomeSelected) return;
+    this.welcomeSelected = next;
+    this.emit();
+  }
+
+  /** Sync the highlighted recent file (used by mouse hover and tests). */
+  setWelcomeSelected(index: number): void {
+    const count = this.welcomeRecents().length;
+    if (count === 0) {
+      if (this.welcomeSelected !== 0) {
+        this.welcomeSelected = 0;
+        this.emit();
+      }
+      return;
+    }
+    const next = clamp(index, 0, count - 1);
+    if (next === this.welcomeSelected) return;
+    this.welcomeSelected = next;
+    this.emit();
+  }
+
+  private openWelcomeIndex(index: number): boolean {
+    const file = this.recents[index];
+    if (!file || !existsSync(file)) return false;
+    this.welcomeSelected = index;
+    this.loadFileInternal(file);
+    this.mode = 'editor';
+    this.overlay = null;
+    this.pendingKeys = [];
+    this.ensureCursorVisible(this.doc!);
+    this.emit();
+    return true;
   }
 
   private handleAgendaKey(norm: NormalizedKey): void {
@@ -2891,6 +3044,8 @@ export class JojoStore {
       'C-x C-c': () => this.requestQuit(),
       'C-x C-n': () => this.newFilePrompt(),
       'C-x C-d': () => this.openFilePicker(),
+      'C-x k': () => this.killBuffer(),
+      'C-x o': () => this.otherBuffer(),
       'C-x h': () => this.selectAll(),
       'C-c C-t': () => this.cycleTodoAtCursor(),
       'C-c C-q': () => this.setTagsPrompt(),

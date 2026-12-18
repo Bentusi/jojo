@@ -69,9 +69,11 @@ try {
   send('C-c', 'C-t');
   await waitFor('* NEXT Smoke task');
 
-  // Mouse click on the fold arrow at screen row 2, column 5 (line number gutter)
+  // Headings start folded; mouse click on the fold arrow at screen row 2,
+  // column 5 (line number gutter) unfolds it.
   sendHex('\x1b[<0;5;2M');
-  await waitFor('▸ * NEXT Smoke task');
+  await waitFor('▾ * NEXT Smoke task');
+  await waitFor('** Child heading');
 
   // Save and verify the file on disk
   send('C-x', 'C-s');

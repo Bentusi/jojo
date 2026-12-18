@@ -24,12 +24,16 @@ export interface HitRegion {
   w: number;
   h: number;
   hint?: string;
+  /** Index into the welcome screen's recent-file list, when applicable. */
+  welcomeIndex?: number;
   onClick: (x: number, y: number) => void;
 }
 
 export interface View {
   lines: RenderLine[];
   regions: HitRegion[];
+  /** 0-based terminal cell for the real cursor (used as the IME candidate anchor). */
+  cursor?: { x: number; y: number };
 }
 
 export function styleKey(s: Style | undefined): string {

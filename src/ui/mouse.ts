@@ -5,6 +5,21 @@ import { buildView } from './view.ts';
 export function dispatchMouse(store: JojoStore, ev: JojoMouseEvent, cols: number, rows: number): void {
   if (ev.type === 'move') {
     store.setHover(ev.x, ev.y);
+    if (store.mode === 'welcome' && !store.overlay) {
+      const view = buildView(store, cols, rows, 0);
+      for (const r of view.regions) {
+        if (
+          r.welcomeIndex !== undefined &&
+          ev.x >= r.x &&
+          ev.x < r.x + r.w &&
+          ev.y >= r.y &&
+          ev.y < r.y + r.h
+        ) {
+          store.setWelcomeSelected(r.welcomeIndex);
+          break;
+        }
+      }
+    }
     return;
   }
   if (ev.type === 'wheel') {

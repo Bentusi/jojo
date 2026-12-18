@@ -211,13 +211,19 @@ test('folding, cyclic TODO preserves fold, table recalc, clocking and code block
     press(store, 'x');
     store.loadFile(file);
 
-    // TAB folds parent, C-c C-t on folded heading keeps it folded
+    // Headings start folded; TAB unfolds, TAB again folds, and C-c C-t on a
+    // folded heading keeps it folded
+    assert.ok(store.doc!.folds.has(0));
+    assert.ok(store.doc!.folds.has(1));
+    press(store, '', { tab: true });
+    assert.ok(!store.doc!.folds.has(0));
     press(store, '', { tab: true });
     assert.ok(store.doc!.folds.has(0));
     press(store, 'c', { ctrl: true });
     press(store, 't', { ctrl: true });
     assert.equal(store.doc!.lines[0], '* NEXT Parent');
     assert.ok(store.doc!.folds.has(0));
+    assert.ok(store.doc!.folds.has(1));
 
     // Table recalc from a body row
     store.placeCursor(6, 0);
@@ -286,10 +292,13 @@ test('agenda, search and mouse regions', () => {
     assert.match(firstLineText, /^\s*1\s/);
     assert.match(firstLineText, /\* TODO Alpha/);
 
-    // Mouse click on fold arrow of line 0 (in the gutter after the line number)
+    // Headings start folded; mouse click on fold arrow of line 0 unfolds it
     const foldRegion = view.regions.find((r) => r.y === 1 && r.hint?.includes('fold'));
     assert.ok(foldRegion, 'fold region exists');
     assert.ok(foldRegion!.x > 0);
+    assert.ok(store.doc!.folds.has(0));
+    dispatchMouse(store, { type: 'click', x: foldRegion!.x, y: 1 }, 100, 30);
+    assert.ok(!store.doc!.folds.has(0));
     dispatchMouse(store, { type: 'click', x: foldRegion!.x, y: 1 }, 100, 30);
     assert.ok(store.doc!.folds.has(0));
 
@@ -525,6 +534,259 @@ test('lowercase #+begin_src block executes and updates #+results', async () => {
     press(store, '', { escape: true });
     store.save();
     assert.match(readFileSync(file, 'utf8'), /#\+results:\n: lower-jojo/);
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('C-x o switches buffers and C-x k closes them', () => {
+  setupEnv();
+  try {
+    const a = join(orgPath, 'a.org');
+    const b = join(orgPath, 'b.org');
+    writeFileSync(a, '* Buffer A\nline A\n', 'utf8');
+    writeFileSync(b, '* Buffer B\nline B\n', 'utf8');
+    const store = new JojoStore();
+    store.setViewport(30, 100);
+    press(store, 'x');
+    store.loadFile(a);
+    store.loadFile(b);
+    assert.equal(store.buffers.length, 2);
+    assert.equal(store.doc!.path, b);
+
+    // C-x o cycles through open buffers (no leftover empty scratch buffer)
+    press(store, 'x', { ctrl: true });
+    press(store, 'o');
+    assert.equal(store.doc!.path, a);
+    press(store, 'x', { ctrl: true });
+    press(store, 'o');
+    assert.equal(store.doc!.path, b);
+
+    // Per-buffer cursor/edits survive switching
+    store.placeCursor(0, 3);
+    press(store, 'x', { ctrl: true });
+    press(store, 'o');
+    store.placeCursor(1, 2);
+    press(store, 'x', { ctrl: true });
+    press(store, 'o');
+    assert.deepEqual(store.doc!.cursor, { line: 0, col: 3 });
+    // Reopening an already-open path reuses its buffer
+    store.loadFile(a);
+    assert.equal(store.buffers.length, 2);
+    assert.equal(store.doc!.path, a);
+
+    // Unsaved buffer: C-x k asks; Cancel keeps it, Don't Save closes it
+    store.placeCursor(0, 0);
+    typeText(store, 'X');
+    assert.equal(store.doc!.modified, true);
+    press(store, 'x', { ctrl: true });
+    press(store, 'k');
+    assert.equal(overlayKind(store), 'confirm');
+    assert.equal(store.buffers.length, 2);
+    press(store, 'c');
+    assert.equal(store.overlay, null);
+    assert.equal(store.doc!.path, a);
+    assert.equal(store.buffers.length, 2);
+    press(store, 'x', { ctrl: true });
+    press(store, 'k');
+    press(store, 'n');
+    assert.equal(store.doc!.path, b);
+    assert.equal(store.buffers.length, 1);
+    assert.doesNotMatch(readFileSync(a, 'utf8'), /^X/);
+
+    // Save option writes the buffer before closing it
+    store.placeCursor(0, 0);
+    typeText(store, 'Z');
+    assert.equal(store.buffers.length, 1);
+    press(store, 'x', { ctrl: true });
+    press(store, 'k');
+    assert.equal(overlayKind(store), 'confirm');
+    press(store, 'y');
+    assert.equal(store.overlay, null);
+    assert.equal(store.buffers.length, 0);
+    assert.equal(store.doc, null);
+    assert.equal(store.mode, 'welcome');
+    assert.match(readFileSync(b, 'utf8'), /^Z/);
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('quit asks about every modified buffer', () => {
+  setupEnv();
+  try {
+    const a = join(orgPath, 'qa.org');
+    const b = join(orgPath, 'qb.org');
+    writeFileSync(a, '* A\n', 'utf8');
+    writeFileSync(b, '* B\n', 'utf8');
+    const store = new JojoStore();
+    store.setViewport(30, 100);
+    let exits = 0;
+    store.setExitHandler(() => {
+      exits++;
+    });
+    press(store, 'x');
+    store.loadFile(a);
+    store.loadFile(b);
+    store.doc!.modified = true;
+    store.buffers[0]!.modified = true;
+    press(store, 'x', { ctrl: true });
+    press(store, 'c', { ctrl: true });
+    assert.equal(overlayKind(store), 'confirm');
+    press(store, 'n');
+    assert.equal(overlayKind(store), 'confirm');
+    press(store, 'n');
+    assert.equal(store.overlay, null);
+    assert.equal(exits, 1);
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('startup stays on welcome screen with recent files focused and navigable', () => {
+  setupEnv();
+  try {
+    const a = join(orgPath, 'first.org');
+    const b = join(orgPath, 'second.org');
+    writeFileSync(a, '* First\n', 'utf8');
+    writeFileSync(b, '* Second\n', 'utf8');
+    const seed = new JojoStore();
+    seed.setViewport(30, 100);
+    seed.loadFile(a);
+    seed.loadFile(b);
+    seed.save();
+    const expectedOrder = [b, a];
+
+    const store = new JojoStore();
+    store.setViewport(30, 100);
+    assert.equal(store.mode, 'welcome');
+    assert.equal(store.doc, null);
+    assert.equal(store.buffers.length, 0);
+    assert.deepEqual(store.recents.slice(0, 2), expectedOrder);
+    // The first recent file is focused by default, including the real cursor.
+    assert.equal(store.welcomeSelected, 0);
+    let view = buildView(store, 80, 24, 0);
+    assert.ok(view.cursor, 'cursor sits on the focused recent file');
+    const firstRegion = view.regions.find((r) => r.welcomeIndex === 0);
+    assert.ok(firstRegion);
+    assert.equal(view.cursor!.y, firstRegion!.y);
+
+    // Mouse hover moves the highlighted history entry.
+    const secondRegion = view.regions.find((r) => r.welcomeIndex === 1);
+    assert.ok(secondRegion);
+    dispatchMouse(store, { type: 'move', x: secondRegion!.x + 1, y: secondRegion!.y }, 80, 24);
+    assert.equal(store.welcomeSelected, 1);
+    view = buildView(store, 80, 24, 0);
+    assert.equal(view.cursor!.y, secondRegion!.y);
+
+    // Up/down move the selection and clamp at both ends.
+    press(store, '', { upArrow: true });
+    assert.equal(store.welcomeSelected, 0);
+    press(store, '', { upArrow: true });
+    assert.equal(store.welcomeSelected, 0);
+    press(store, '', { downArrow: true });
+    assert.equal(store.welcomeSelected, 1);
+    press(store, '', { downArrow: true });
+    assert.equal(store.welcomeSelected, 1);
+
+    // Random keys do not fall back to an empty new file while history exists.
+    press(store, 'x');
+    assert.equal(store.mode, 'welcome');
+    assert.equal(store.doc, null);
+    assert.equal(store.buffers.length, 0);
+
+    // Enter opens the highlighted recent file.
+    press(store, '', { return: true });
+    assert.equal(store.mode, 'editor');
+    assert.equal(store.doc!.path, expectedOrder[1]);
+
+    // Explicit 1-9 selection still works too.
+    const store2 = new JojoStore();
+    store2.setViewport(30, 100);
+    press(store2, '1');
+    assert.equal(store2.mode, 'editor');
+    assert.equal(store2.doc!.path, a);
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('C-x C-f works from welcome screen to create a new file buffer', () => {
+  setupEnv();
+  try {
+    const recent = join(orgPath, 'existing.org');
+    writeFileSync(recent, '* Existing\n', 'utf8');
+    const seed = new JojoStore();
+    seed.setViewport(30, 100);
+    seed.loadFile(recent);
+    seed.save();
+
+    const store = new JojoStore();
+    store.setViewport(30, 100);
+    assert.equal(store.mode, 'welcome');
+    assert.ok(store.recents.includes(recent));
+
+    // C-x prefix works while the welcome screen has focus on recent files.
+    press(store, 'x', { ctrl: true });
+    assert.deepEqual(store.pendingKeys, ['C-x']);
+    press(store, 'f', { ctrl: true });
+    assert.equal(overlayKind(store), 'minibuffer');
+    assert.equal(store.mode, 'welcome');
+    typeText(store, 'fresh-note.org');
+    press(store, '', { return: true });
+
+    const target = join(orgPath, 'fresh-note.org');
+    assert.equal(store.mode, 'editor');
+    assert.equal(store.overlay, null);
+    assert.equal(store.doc!.path, target);
+    assert.equal(store.doc!.isNew, true);
+    assert.equal(store.doc!.lines[0], '');
+    assert.equal(existsSync(target), false);
+    assert.match(store.message?.text ?? '', /New file:/);
+
+    typeText(store, 'fresh content');
+    press(store, 'x', { ctrl: true });
+    press(store, 's', { ctrl: true });
+    assert.equal(existsSync(target), true);
+    assert.equal(readFileSync(target, 'utf8'), 'fresh content\n');
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('opened files start with all outline headings folded', () => {
+  setupEnv();
+  try {
+    const file = join(orgPath, 'outline.org');
+    writeFileSync(
+      file,
+      ['* One', 'content1', '** Two', 'content2', '*** Three', 'content3', '* Four', 'content4'].join('\n') + '\n',
+      'utf8',
+    );
+    const store = new JojoStore();
+    store.setViewport(30, 100);
+    press(store, 'x');
+    store.loadFile(file);
+
+    assert.deepEqual([...store.doc!.folds].sort((a, b) => a - b), [0, 2, 4, 6]);
+    let view = buildView(store, 100, 30, 0);
+    let body = view.lines.slice(1, 9).map((l) => l.map((s) => s.text).join('')).join('\n');
+    assert.match(body, /\* One/);
+    assert.match(body, /\* Four/);
+    assert.doesNotMatch(body, /content1|Two|content2|Three|content3/);
+
+    // Unfolding a top-level heading reveals its direct body and child heading,
+    // while deeper headings remain folded by default.
+    store.placeCursor(0, 0);
+    press(store, '', { tab: true });
+    assert.ok(!store.doc!.folds.has(0));
+    assert.ok(store.doc!.folds.has(2));
+    assert.ok(store.doc!.folds.has(4));
+    view = buildView(store, 100, 30, 0);
+    body = view.lines.slice(1, 9).map((l) => l.map((s) => s.text).join('')).join('\n');
+    assert.match(body, /content1/);
+    assert.match(body, /\*\* Two/);
+    assert.doesNotMatch(body, /content2|Three|content3/);
   } finally {
     restoreEnv();
   }

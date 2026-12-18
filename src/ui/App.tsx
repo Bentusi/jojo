@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Box, Text, useApp, useInput, usePaste, useStdout, useWindowSize } from 'ink';
+import { Box, Text, useApp, useCursor, useInput, usePaste, useWindowSize } from 'ink';
 import type { JojoStore } from '../store.ts';
 import type { InputBridge } from '../input/mouse.ts';
 import { buildView } from './view.ts';
@@ -43,8 +43,8 @@ export interface AppProps {
 export function App({ store, bridge }: AppProps): React.ReactElement {
   const version = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const { columns, rows } = useWindowSize();
-  const { stdout } = useStdout();
   const { exit } = useApp();
+  const { setCursorPosition } = useCursor();
   const [tick, setTick] = useState(0);
   const sizeRef = useRef({ cols: columns, rows });
   sizeRef.current = { cols: columns, rows };
@@ -67,11 +67,6 @@ export function App({ store, bridge }: AppProps): React.ReactElement {
   }, [exit, store]);
 
   useEffect(() => {
-    try {
-      stdout.write('\x1b[?25l');
-    } catch {
-      // ignore
-    }
     bridge.enableMouse();
     const onMouse = (ev: Parameters<typeof dispatchMouse>[1]) => {
       dispatchMouse(store, ev, sizeRef.current.cols, sizeRef.current.rows);
@@ -80,13 +75,8 @@ export function App({ store, bridge }: AppProps): React.ReactElement {
     return () => {
       bridge.mouse.off('mouse', onMouse);
       bridge.disableMouse();
-      try {
-        stdout.write('\x1b[?25h');
-      } catch {
-        // ignore
-      }
     };
-  }, [bridge, store, stdout]);
+  }, [bridge, store]);
 
   useEffect(() => {
     const shouldTick = () =>
@@ -111,6 +101,9 @@ export function App({ store, bridge }: AppProps): React.ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, columns, rows, tick],
   );
+  // Anchor the real terminal cursor to the editable cursor cell so IME
+  // candidate windows and preedit text appear next to the cursor.
+  setCursorPosition(view.cursor);
 
   return (
     <Box flexDirection="column" width={columns} height={rows}>

@@ -42,6 +42,7 @@ export function buildView(store: JojoStore, cols: number, rows: number, tick: nu
   const view: View = {
     lines: Array.from({ length: rows }, () => [{ text: ' '.repeat(cols) }] as Span[]),
     regions: [],
+    cursor: undefined,
   };
   if (store.mode === 'welcome') {
     buildWelcome(view, store, cols, rows, tick);
@@ -76,6 +77,13 @@ function putCentered(view: View, y: number, spans: Span[], cols: number): void {
   const w = spansWidth(spans);
   const x = Math.max(0, Math.floor((cols - w) / 2));
   putLine(view, y, [{ text: ' '.repeat(x) }, ...spans], cols);
+}
+
+function setViewCursor(view: View, x: number, y: number, cols: number, rows: number): void {
+  view.cursor = {
+    x: Math.max(0, Math.min(cols - 1, Math.floor(x))),
+    y: Math.max(0, Math.min(rows - 1, Math.floor(y))),
+  };
 }
 
 function hovered(store: JojoStore, x: number, y: number, w: number, h = 1): boolean {
@@ -141,8 +149,7 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
     view,
     subtitleY,
     [
-      { text: 'org-mode 终端编辑器', style: { color: THEME.text, bold: true } },
-      { text: '  ·  Emacs / CUA  ·  鼠标  ·  金太阳鹦鹉', style: { color: THEME.muted } },
+      { text: 'Emacs-like ORG终端编辑器', style: { color: THEME.text, bold: true } },
     ],
     cols,
   );
@@ -196,6 +203,7 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
 
   const maxRecent = Math.max(0, Math.min(5, rows - 2 - recentStart));
   const recents = store.recents.slice(0, maxRecent);
+  const selectedRecent = Math.max(0, Math.min(store.welcomeSelected, recents.length - 1));
   if (recents.length === 0) {
     putLine(
       view,
@@ -210,15 +218,24 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
     for (let i = 0; i < recents.length; i++) {
       const file = recents[i];
       const y = recentStart + i;
+      const isSelected = i === selectedRecent;
       const isHover = hovered(store, margin, y, innerW);
-      const pathText = truncateWidth(displayPath(file), Math.max(8, innerW - 6));
+      const pathText = truncateWidth(displayPath(file), Math.max(8, innerW - 8));
       let content: Span[] = [
-        { text: `${i + 1}`, style: { color: THEME.brandBright, bold: true } },
+        { text: isSelected ? '▸ ' : '  ', style: { color: THEME.brandBright, bold: true } },
+        { text: `${i + 1}`, style: { color: isSelected ? THEME.selectedFg : THEME.brandBright, bold: true } },
         { text: '  ', style: {} },
-        { text: pathText, style: { color: isHover ? THEME.selectedFg : THEME.text } },
+        { text: pathText, style: { color: isSelected || isHover ? THEME.selectedFg : THEME.text } },
       ];
-      content = fitSpans(content, innerW, isHover ? { bg: THEME.hoverBg } : undefined);
-      if (isHover) content = restyleSpans(content, { bg: THEME.hoverBg });
+      if (isSelected) {
+        content = fitSpans(content, innerW, { bg: THEME.selectedBg, color: THEME.selectedFg });
+        content = restyleSpans(content, { bg: THEME.selectedBg, color: THEME.selectedFg, bold: true });
+      } else if (isHover) {
+        content = fitSpans(content, innerW, { bg: THEME.hoverBg });
+        content = restyleSpans(content, { bg: THEME.hoverBg });
+      } else {
+        content = fitSpans(content, innerW);
+      }
       putLine(view, y, [{ text: ' '.repeat(margin), style: {} }, ...content], cols);
       view.regions.push({
         x: margin,
@@ -226,9 +243,15 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
         w: innerW,
         h: 1,
         hint: `Open ${displayPath(file)}`,
-        onClick: () => store.loadFile(file),
+        welcomeIndex: i,
+        onClick: () => {
+          store.setWelcomeSelected(i);
+          store.loadFile(file);
+        },
       });
     }
+    // Keep the terminal cursor on the highlighted recent file.
+    setViewCursor(view, margin, recentStart + selectedRecent, cols, rows);
   }
 
   // Shortcut hints
@@ -270,8 +293,30 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
   }
 
   // Bottom hint bar
-  const hint = ' 按任意键继续 · 点击最近文件直接打开 · 1-9 快速打开 · C-c 退出 ';
-  putLine(view, rows - 1, barLine([{ text: hint, style: { color: THEME.muted } }], [], cols, '#221b14', THEME.muted), cols);
+  if (store.overlay?.kind === 'minibuffer') {
+    // Reuse the editor's minibuffer renderer so the prompt, typed value,
+    // cursor and hints are visible on the welcome screen too.
+    buildEchoLine(view, store, cols, rows, '', tick);
+    return;
+  }
+  let hint = ' ↑↓ 选择最近文件 · Enter 打开 · 点击/1-9 打开 · C-x C-f 新建/打开 · C-c 退出 ';
+  let hintColor: string = THEME.muted;
+  if (store.pendingKeys.length > 0) {
+    hint = ' ' + store.pendingKeys.join(' ') + '-  (C-g 取消)';
+    hintColor = THEME.brandBright;
+  } else if (store.message) {
+    hint =
+      ' ' +
+      store.message.text +
+      ' · ↑↓ 选择最近文件 · Enter 打开 · C-x C-f 新建/打开 · C-c 退出 ';
+    hintColor =
+      store.message.tone === 'error'
+        ? THEME.error
+        : store.message.tone === 'success'
+          ? THEME.success
+          : THEME.muted;
+  }
+  putLine(view, rows - 1, barLine([{ text: hint, style: { color: hintColor } }], [], cols, '#221b14', THEME.muted), cols);
 }
 
 // ---------------------------------------------------------------------------
@@ -325,11 +370,14 @@ function buildEchoLine(
       spans.push({ text: ' ', style: { inverse: true, bold: true, color: THEME.yellow } });
     }
     if (o.hint) spans.push({ text: '  ' + o.hint, style: { color: THEME.dim } });
+    const visibleBefore = valChars.slice(from, Math.min(o.cursor, valChars.length)).join('');
+    setViewCursor(view, promptW + strWidth(visibleBefore), y, cols, rows);
   } else if (o?.kind === 'search') {
     spans.push({ text: 'I-search: ', style: { color: THEME.brandBright, bold: true } });
     spans.push({ text: o.query, style: { color: THEME.yellow, bold: true } });
     if (o.wrapped) spans.push({ text: ' (wrapped)', style: { color: THEME.orange } });
     spans.push({ text: '   Enter 接受 · Esc 取消', style: { color: THEME.dim } });
+    setViewCursor(view, strWidth('I-search: ' + o.query), y, cols, rows);
   } else if (store.pendingKeys.length > 0) {
     spans.push({ text: store.pendingKeys.join(' ') + '-', style: { color: THEME.brandBright, bold: true } });
     spans.push({ text: '   (C-g 取消)', style: { color: THEME.dim } });
@@ -357,7 +405,7 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
   if (!doc) {
     putLine(view, 0, [{ text: ' JOJO ', style: { color: THEME.brandBright, bold: true, bg: THEME.headerBg } }], cols);
     putCentered(view, Math.floor(rows / 2), [{ text: '没有打开的文件 — 按 C-x C-f 打开或 C-x C-n 新建', style: { color: THEME.muted } }], cols);
-    buildEchoLine(view, store, cols, rows, 'C-x C-f open · C-x C-n new · C-x C-c quit', tick);
+    buildEchoLine(view, store, cols, rows, 'C-x C-f open · C-x C-n new · C-x o switch · C-x C-c quit', tick);
     return;
   }
   const keywords = store.todoCfg.keywords;
@@ -518,6 +566,18 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
     }
     putLine(view, y, [...gutter, ...mergeSpans(contentSpans)], cols);
 
+    // Position the real terminal cursor at the editing cursor so IME
+    // candidate windows/preedit follow it instead of the end of the frame.
+    if (doc.cursor.line === lineIdx) {
+      let rawCursorX = 0;
+      for (let i = 0; i < doc.cursor.col; i++) {
+        const ch = styledChars[i]?.ch;
+        if (ch === undefined) break;
+        rawCursorX += ch === '\t' ? 4 : strWidth(ch);
+      }
+      setViewCursor(view, gutterW + rawCursorX - store.hscroll, y, cols, rows);
+    }
+
     // Mouse regions: line click first, then tokens/fold on top
     if (!modal || (store.overlay && store.overlay.kind === 'search')) {
       view.regions.push({
@@ -561,6 +621,13 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
     { text: fileLabel, style: { bold: true, color: THEME.statusFg } },
   ];
   if (doc.modified) leftStatus.push({ text: ' ●', style: { color: THEME.error, bold: true } });
+  if (store.buffers.length > 1) {
+    const bufferIdx = Math.max(0, store.buffers.indexOf(doc));
+    leftStatus.push({
+      text: `  [${bufferIdx + 1}/${store.buffers.length}]`,
+      style: { color: THEME.muted },
+    });
+  }
   leftStatus.push({ text: `  Ln ${doc.cursor.line + 1}, Col ${doc.cursor.col + 1}`, style: { color: THEME.statusFg } });
   if (todoPart) leftStatus.push({ text: todoPart, style: { color: THEME.brandBright, bold: true } });
   const rightStatus: Span[] = [];
@@ -580,7 +647,7 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
     store,
     cols,
     rows,
-    'C-h 帮助 · M-x 命令 · C-x C-f 打开 · C-x C-s 保存 · C-x C-c 退出',
+    'C-h 帮助 · M-x 命令 · C-x C-f 打开 · C-x o 切换缓冲 · C-x k 关闭 · C-x C-c 退出',
     tick,
   );
 }
@@ -856,6 +923,7 @@ function drawCompletionPopup(
 }
 
 function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: number, overlay: Overlay): void {
+  view.cursor = undefined;
   if (overlay.kind === 'help') {
     const lines = HELP_LINES;
     const width = Math.min(cols, 86);
@@ -969,6 +1037,13 @@ function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: num
       });
     }
     drawModal(view, cols, rows, geo, 'M-x 命令面板', rowsContent, '输入筛选 · ↑↓ 选择 · Enter 执行 · Esc 取消');
+    setViewCursor(
+      view,
+      Math.min(geo.innerX + geo.innerWidth - 1, geo.innerX + 2 + strWidth(overlay.query)),
+      geo.y + 1,
+      cols,
+      rows,
+    );
     return;
   }
 
@@ -1018,6 +1093,13 @@ function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: num
       });
     }
     drawModal(view, cols, rows, geo, '打开 ~/org 文件', rowsContent, '输入筛选 · ↑↓ 选择 · Enter 打开 · Esc 取消');
+    setViewCursor(
+      view,
+      Math.min(geo.innerX + geo.innerWidth - 1, geo.innerX + 2 + strWidth(overlay.query)),
+      geo.y + 1,
+      cols,
+      rows,
+    );
     return;
   }
 
