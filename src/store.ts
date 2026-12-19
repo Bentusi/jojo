@@ -1,5 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
   type TodoConfig,
   parseTodoConfigFromLines,
@@ -76,6 +76,7 @@ import { normalizeKey, type InkKey, type NormalizedKey } from './input/keys.ts';
 import { HELP_LINES } from './ui/help.ts';
 import {
   completeDate,
+  completeFromList,
   completePath,
   completePriority,
   completeTags,
@@ -577,8 +578,82 @@ export class JojoStore {
     return doc.path ? displayPath(doc.path) : 'untitled';
   }
 
-  /** C-x o: switch to the next open buffer. */
-  otherBuffer(): void {
+  /**
+   * One label per open buffer, in tab order. File names are shown as-is; when
+   * two buffers share a name, each gets just enough parent directories to be
+   * told apart (`sub/todo.org` rather than the whole path).
+   */
+  tabLabels(): string[] {
+    const paths = this.buffers.map((b) => b.path);
+    const scratchTotal = paths.filter((p) => !p).length;
+    let scratchSeen = 0;
+    const names = this.buffers.map((b) => {
+      if (b.path) return basename(b.path);
+      scratchSeen++;
+      return scratchTotal > 1 ? `untitled ${scratchSeen}` : 'untitled';
+    });
+    const depth = paths.map(() => 0);
+    const label = (i: number) => {
+      const p = paths[i];
+      if (!p) return names[i];
+      const segs = displayPath(p).split('/');
+      return segs.slice(Math.max(0, segs.length - 1 - depth[i])).join('/');
+    };
+    for (let round = 0; round <= paths.length; round++) {
+      // Widen a colliding group in one pass so symmetric files get symmetric
+      // labels (`org/a.org` + `org/sub/a.org`, not one shortened variant).
+      const clash = new Set<number>();
+      for (let i = 0; i < paths.length; i++) {
+        for (let j = i + 1; j < paths.length; j++) {
+          if (label(i) === label(j)) {
+            clash.add(i);
+            clash.add(j);
+          }
+        }
+      }
+      if (clash.size === 0) break;
+      let widened = false;
+      for (const i of clash) {
+        const p = paths[i];
+        if (!p) continue;
+        const max = displayPath(p).split('/').length - 1;
+        if (depth[i] < max) {
+          depth[i]++;
+          widened = true;
+        }
+      }
+      if (!widened) break;
+    }
+    return paths.map((_, i) => label(i));
+  }
+
+  /** Index of the active buffer in the tab bar, or -1 when nothing is open. */
+  get activeTabIndex(): number {
+    return this.doc ? this.buffers.indexOf(this.doc) : -1;
+  }
+
+  /** Activate the buffer at `index` (tab click, `M-1`..`M-9`, switch-to-buffer). */
+  selectBuffer(index: number): void {
+    const doc = this.buffers[index];
+    if (!doc) {
+      this.setMessage(`No buffer #${index + 1}`, 'error');
+      this.emit();
+      return;
+    }
+    if (doc === this.doc) {
+      if (this.mode !== 'editor') {
+        this.mode = 'editor';
+        this.emit();
+      }
+      return;
+    }
+    this.activateBuffer(doc);
+    this.mode = 'editor';
+    this.setMessage(`Switched to ${this.bufferLabel(doc)}`, 'info');
+    this.emit();
+  }
+
+  private cycleBuffer(dir: 1 | -1): void {
     if (this.buffers.length === 0) return;
     if (this.buffers.length === 1) {
       this.setMessage('Only one buffer open', 'info');
@@ -586,7 +661,7 @@ export class JojoStore {
       return;
     }
     const idx = this.doc ? this.buffers.indexOf(this.doc) : -1;
-    const next = this.buffers[(idx + 1 + this.buffers.length) % this.buffers.length];
+    const next = this.buffers[(idx + dir + this.buffers.length) % this.buffers.length];
     if (!next || next === this.doc) return;
     this.activateBuffer(next);
     this.mode = 'editor';
@@ -594,10 +669,71 @@ export class JojoStore {
     this.emit();
   }
 
+  /** C-x o / C-x RIGHT: switch to the next open buffer. */
+  otherBuffer(): void {
+    this.cycleBuffer(1);
+  }
+
+  /** C-x LEFT: switch to the previous open buffer. */
+  prevTab(): void {
+    this.cycleBuffer(-1);
+  }
+
+  /** M-x switch-to-buffer: pick one of the open tabs in the minibuffer. */
+  switchToBufferPrompt(): void {
+    const labels = this.tabLabels();
+    if (labels.length === 0) {
+      this.setMessage('No open buffers', 'info');
+      this.emit();
+      return;
+    }
+    this.prompt(
+      'Switch to buffer: ',
+      '',
+      (value) => {
+        const raw = value.trim().toLowerCase();
+        if (!raw) {
+          this.setMessage('No buffer selected', 'info');
+          this.emit();
+          return;
+        }
+        let idx = labels.findIndex((l) => l.toLowerCase() === raw);
+        if (idx < 0) idx = labels.findIndex((l) => l.toLowerCase().includes(raw));
+        if (idx < 0) {
+          this.setMessage(`No open buffer matching ${value.trim()}`, 'error');
+          this.emit();
+          return;
+        }
+        this.selectBuffer(idx);
+      },
+      'Tab 补全 · ↑↓ 选择 · Enter 切换',
+      {
+        replaceOnType: true,
+        complete: (v) => {
+          const hits = completeFromList(v, labels);
+          if (hits.length) return hits;
+          const q = v.trim().toLowerCase();
+          return q ? labels.filter((l) => l.toLowerCase().includes(q)) : labels;
+        },
+      },
+    );
+  }
+
   /** C-x k: close the current buffer, prompting if it has unsaved changes. */
   killBuffer(): void {
     const doc = this.doc;
     if (!doc) return;
+    this.killBufferDoc(doc);
+  }
+
+  /** Close the tab at `index` (middle-click on the tab bar). */
+  killBufferAt(index: number): void {
+    const doc = this.buffers[index];
+    if (!doc) return;
+    this.killBufferDoc(doc);
+  }
+
+  private killBufferDoc(doc: DocState): void {
     if (doc.modified) {
       const name = doc.path ? displayPath(doc.path) : 'untitled buffer';
       this.overlay = {
@@ -643,6 +779,8 @@ export class JojoStore {
     const idx = this.buffers.indexOf(doc);
     if (idx >= 0) this.buffers.splice(idx, 1);
     if (this.doc !== doc) {
+      // Closing a background tab: the active buffer and its view stay put.
+      this.setMessage(`Closed ${this.bufferLabel(doc)}`, 'info');
       this.emit();
       return;
     }
@@ -2219,6 +2357,10 @@ export class JojoStore {
       { id: 'new-file', name: 'new-file', keys: 'C-x C-n', description: 'Create a new org buffer', run: () => this.newFilePrompt() },
       { id: 'open-file-picker', name: 'open-file-picker', keys: 'C-x C-d', description: 'Browse org files in ~/org', run: () => this.openFilePicker() },
       { id: 'other-buffer', name: 'other-buffer', keys: 'C-x o', description: 'Switch to the next open buffer', run: () => this.otherBuffer() },
+      { id: 'next-tab', name: 'next-tab', keys: 'C-x RIGHT', description: 'Switch to the next tab in the tab bar', run: () => this.cycleBuffer(1) },
+      { id: 'previous-tab', name: 'previous-tab', keys: 'C-x LEFT', description: 'Switch to the previous tab in the tab bar', run: () => this.cycleBuffer(-1) },
+      { id: 'switch-to-buffer', name: 'switch-to-buffer', keys: 'M-1…M-9', description: 'Pick an open tab from the tab bar', run: () => this.switchToBufferPrompt() },
+      { id: 'close-tab', name: 'close-tab', keys: 'C-x k', description: 'Close a tab (asks to save unsaved changes)', run: () => this.killBuffer() },
       { id: 'kill-buffer', name: 'kill-buffer', keys: 'C-x k', description: 'Close the current buffer', run: () => this.killBuffer() },
       { id: 'agenda', name: 'org-agenda', keys: 'C-c C-a', description: 'Show agenda across ~/org', run: () => this.openAgenda() },
       { id: 'cycle-todo', name: 'org-todo', keys: 'C-c C-t', description: 'Cycle TODO state on heading', run: () => this.cycleTodoAtCursor() },
@@ -3046,6 +3188,8 @@ export class JojoStore {
       'C-x C-d': () => this.openFilePicker(),
       'C-x k': () => this.killBuffer(),
       'C-x o': () => this.otherBuffer(),
+      'C-x LEFT': () => this.cycleBuffer(-1),
+      'C-x RIGHT': () => this.cycleBuffer(1),
       'C-x h': () => this.selectAll(),
       'C-c C-t': () => this.cycleTodoAtCursor(),
       'C-c C-q': () => this.setTagsPrompt(),
@@ -3295,6 +3439,11 @@ export class JojoStore {
     }
     if (t === 'S-END' || t === 'S-C-e') {
       this.moveLineEdge('end', true);
+      return;
+    }
+    // M-1 … M-9 jump straight to the nth tab of the tab bar.
+    if (/^M-[1-9]$/.test(t)) {
+      this.selectBuffer(Number(t[2]) - 1);
       return;
     }
     if (t === 'M-LEFT') {

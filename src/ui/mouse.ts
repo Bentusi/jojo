@@ -32,7 +32,7 @@ export function dispatchMouse(store: JojoStore, ev: JojoMouseEvent, cols: number
   for (let i = view.regions.length - 1; i >= 0; i--) {
     const r = view.regions[i];
     if (ev.x >= r.x && ev.x < r.x + r.w && ev.y >= r.y && ev.y < r.y + r.h) {
-      r.onClick(ev.x, ev.y);
+      r.onClick(ev.x, ev.y, ev.button);
       return;
     }
   }

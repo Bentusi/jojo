@@ -48,8 +48,9 @@ export function parseSgrMouse(params: string, final: string): JojoMouseEvent | n
     // Hover move (no button held is encoded as button 3)
     return { type: 'move', x, y, button: button === 3 ? undefined : button, shift, alt, ctrl };
   }
-  if (final === 'M' && button === 0) {
-    return { type: 'click', x, y, button: 0, shift, alt, ctrl };
+  if (final === 'M' && (button === 0 || button === 1)) {
+    // Left click activates, middle click closes the tab under the cursor.
+    return { type: 'click', x, y, button, shift, alt, ctrl };
   }
   return null;
 }

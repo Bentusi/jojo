@@ -26,6 +26,8 @@ writeFileSync(
   file,
   ['* TODO Smoke task', '** Child heading', 'body line', '* Table', '| a | b |', '|---+---|', '| 1 | 2 |', '#+TBLFM: $2=$1*10'].join('\n') + '\n',
 );
+const secondFile = join(orgDir, 'second.org');
+writeFileSync(secondFile, ['* Second file', 'hello tab bar'].join('\n') + '\n');
 
 const tmux = (...args) => execFileSync('tmux', ['-L', socket, ...args], { encoding: 'utf8' });
 const capture = () => {
@@ -49,6 +51,14 @@ const send = (...keys) => tmux('send-keys', '-t', 'smoke', ...keys);
 const sendHex = (str) => {
   const hex = [...Buffer.from(str)].map((b) => b.toString(16).padStart(2, '0'));
   tmux('send-keys', '-t', 'smoke', '-H', ...hex);
+};
+const firstRow = () => capture().split('\n')[0] ?? '';
+/** Click a tab in the tab bar (SGR row 1) by label; button 0 = left, 1 = middle. */
+const clickTab = (label, button) => {
+  const row = firstRow();
+  const at = row.indexOf(label);
+  if (at < 0) throw new Error(`tab ${JSON.stringify(label)} is not in the tab bar: ${JSON.stringify(row)}`);
+  sendHex(`\x1b[<${button};${at + 3};1M`);
 };
 
 let ok = false;
@@ -80,6 +90,37 @@ try {
   await sleep(400);
   const disk = readFileSync(file, 'utf8');
   if (!disk.includes('* NEXT Smoke task')) throw new Error('save did not persist TODO change');
+
+  // Tab bar: opening a second file adds a second tab, side by side with the first.
+  send('C-x', 'C-f');
+  await waitFor('Find file:');
+  send('second.org');
+  send('Enter');
+  await waitFor('* Second file');
+  await sleep(200);
+  let tabRow = firstRow();
+  if (!tabRow.includes('smoke.org') || !tabRow.includes('second.org')) {
+    throw new Error(`tab bar should list both buffers: ${JSON.stringify(tabRow)}`);
+  }
+
+  // Left click on the other tab switches buffers.
+  clickTab('smoke.org', 0);
+  await waitFor(`Switched to ${file}`);
+  if (!capture().includes('* NEXT Smoke task')) throw new Error('tab click did not show the smoke buffer');
+
+  // M-2 jumps to the second tab, C-x Left cycles back.
+  send('M-2');
+  await waitFor(`Switched to ${secondFile}`);
+  send('C-x', 'Left');
+  await waitFor(`Switched to ${file}`);
+
+  // Middle click closes a background tab and leaves the active buffer untouched.
+  clickTab('second.org', 1);
+  await waitFor(`Closed ${secondFile}`);
+  tabRow = firstRow();
+  if (tabRow.includes('second.org')) throw new Error(`middle click left the tab open: ${JSON.stringify(tabRow)}`);
+  if (!tabRow.includes('smoke.org')) throw new Error('closing a background tab removed the active tab');
+  if (!capture().includes('* NEXT Smoke task')) throw new Error('closing a background tab switched the buffer');
 
   // Move to table row and recalculate with C-c C-c
   send('C-x', 'C-f');
@@ -118,7 +159,7 @@ try {
   send('C-x', 'C-c');
   await waitFor('JOJO_EXIT:0', 6000);
   ok = true;
-  console.log(`SMOKE PASS (${useNative ? 'native dist/jojo' : 'node dist/jojo.js'}): welcome, editor, C-c C-t, mouse fold click, save, table recalc, autocomplete, quit`);
+  console.log(`SMOKE PASS (${useNative ? 'native dist/jojo' : 'node dist/jojo.js'}): welcome, editor, C-c C-t, mouse fold click, save, tab bar click/keys/middle-click close, table recalc, autocomplete, quit`);
 } finally {
   try {
     tmux('kill-server');

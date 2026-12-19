@@ -398,14 +398,165 @@ function buildEchoLine(
   putLine(view, y, spans, cols);
 }
 
+// ---------------------------------------------------------------------------
+// Tab bar (editor row 0): every open buffer, clickable to switch
+// ---------------------------------------------------------------------------
+
+/**
+ * Clip a tab label to `width` columns. Path-like labels keep their tail
+ * (`…org/todo.org`) because the file name is what identifies a tab.
+ */
+function clipTabLabel(label: string, width: number): string {
+  if (strWidth(label) <= width) return label;
+  if (!label.includes('/')) return truncateWidth(label, width);
+  const a = chars(label);
+  let out = '';
+  let w = 0;
+  for (let i = a.length - 1; i >= 0; i--) {
+    const cw = strWidth(a[i]);
+    if (w + cw > width - 1) break;
+    out = a[i] + out;
+    w += cw;
+  }
+  return '…' + out;
+}
+
+/**
+ * Draw the open buffers as tabs in row 0. The active tab is highlighted, a
+ * dirty tab carries `●`, and tabs that do not fit collapse into a `+N` marker
+ * (the window is scrolled so the active tab is always visible).
+ */
+function buildTabBar(view: View, store: JojoStore, cols: number): void {
+  const labels = store.tabLabels();
+  const active = store.activeTabIndex;
+  const dimmed = Boolean(store.overlay);
+
+  const brand = cols >= 44 ? ' ◈ JOJO ' : ' ◈ ';
+  const spans: Span[] = [
+    { text: brand, style: { color: THEME.brandBright, bold: true, bg: THEME.headerBg } },
+  ];
+
+  const right: Span[] = [];
+  if (store.activeClock) {
+    right.push({
+      text: ` ⏱ ${formatHMS(Date.now() - store.activeClock.startMs)}`,
+      style: { color: THEME.yellow, bold: true },
+    });
+  }
+  if (labels.length > 1) {
+    right.push({ text: ` ${active + 1}/${labels.length}`, style: { color: THEME.muted } });
+  }
+  right.push({ text: ' CUA ', style: { color: THEME.muted } });
+  for (const sp of right) sp.style = { ...sp.style, bg: THEME.headerBg };
+  const rightW = spansWidth(right);
+
+  const brandW = spansWidth(spans);
+  const avail = Math.max(6, cols - brandW - rightW - 1);
+  // Labels stay wide enough to be distinguishable, but never wider than the
+  // space left between the brand and the right-hand indicators.
+  const hardMax = Math.max(3, avail - 2);
+  const labelMax = Math.min(hardMax, Math.max(12, Math.min(18, Math.floor(avail / 3))));
+  const tabs = labels.map((label, i) => {
+    const text = ` ${clipTabLabel(label, labelMax)}${store.buffers[i]?.modified ? ' ●' : ''} `;
+    return { i, text, w: strWidth(text) };
+  });
+
+  const fitTabs = (from: number, budget: number) => {
+    const out: typeof tabs = [];
+    let used = 0;
+    for (let k = from; k < tabs.length; k++) {
+      const t = tabs[k]!;
+      used += t.w + (out.length ? 1 : 0);
+      if (used > budget) break;
+      out.push(t);
+    }
+    return out;
+  };
+
+  let shown: typeof tabs = [];
+  // The `+N` marker eats into the tab budget, so fit, measure the marker, refit.
+  let markerW = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    const budget = Math.max(4, avail - markerW);
+    shown = fitTabs(0, budget);
+    const anchor = active >= 0 && active < tabs.length && !shown.some((t) => t.i === active) ? active : -1;
+    if (anchor >= 0) {
+      // Scroll the window backwards until the active tab is on screen.
+      let used = tabs[anchor]!.w;
+      let from = anchor;
+      for (let k = anchor - 1; k >= 0; k--) {
+        used += tabs[k]!.w + 1;
+        if (used > budget) break;
+        from = k;
+      }
+      shown = fitTabs(from, budget);
+      if (shown.length === 0) shown = [tabs[anchor]!];
+    }
+    const hidden = tabs.length - shown.length;
+    const need = hidden > 0 ? strWidth(` +${hidden} `) + 1 : 0;
+    if (need === markerW) break;
+    markerW = need;
+  }
+
+  let x = brandW;
+  for (let n = 0; n < shown.length; n++) {
+    const t = shown[n]!;
+    if (n > 0) {
+      spans.push({ text: ' ', style: { bg: THEME.headerBg } });
+      x += 1;
+    }
+    const sel = t.i === active;
+    const hov = !sel && hovered(store, x, 0, t.w);
+    const style: Style = sel
+      ? { bg: THEME.selectedBg, color: THEME.selectedFg, bold: true }
+      : hov
+        ? { bg: THEME.hoverBg, color: THEME.headerFg, bold: true }
+        : { bg: THEME.headerBg, color: dimmed ? THEME.dim : THEME.muted };
+    spans.push({ text: t.text, style });
+    const index = t.i;
+    const path = store.buffers[index]?.path;
+    view.regions.push({
+      x,
+      y: 0,
+      w: t.w,
+      h: 1,
+      hint: `Switch to ${path ? displayPath(path) : labels[index]}`,
+      onClick: (_mx, _my, button) => {
+        if (button === 1) store.killBufferAt(index);
+        else store.selectBuffer(index);
+      },
+    });
+    x += t.w;
+  }
+  const hidden = tabs.length - shown.length;
+  if (hidden > 0) {
+    const marker = ` +${hidden} `;
+    spans.push({ text: ' ', style: { bg: THEME.headerBg } });
+    spans.push({ text: marker, style: { bg: THEME.headerBg, color: THEME.muted } });
+    x += 1 + strWidth(marker);
+  }
+  if (tabs.length === 0) {
+    spans.push({
+      text: ' 没有打开的文件 — C-x C-f 打开 · C-x C-n 新建 ',
+      style: { bg: THEME.headerBg, color: THEME.dim },
+    });
+    x = brandW + strWidth(' 没有打开的文件 — C-x C-f 打开 · C-x C-n 新建 ');
+  }
+
+  const pad = Math.max(1, cols - x - rightW);
+  spans.push({ text: ' '.repeat(pad), style: { bg: THEME.headerBg } });
+  spans.push(...right);
+  putLine(view, 0, fitSpans(spans, cols, { bg: THEME.headerBg, color: THEME.headerFg }), cols);
+}
+
 function buildEditor(view: View, store: JojoStore, cols: number, rows: number, tick: number): void {
   const doc = store.doc;
   const echo = store.overlay && (store.overlay.kind === 'minibuffer' || store.overlay.kind === 'search');
   const modal = store.overlay && !echo;
   if (!doc) {
-    putLine(view, 0, [{ text: ' JOJO ', style: { color: THEME.brandBright, bold: true, bg: THEME.headerBg } }], cols);
+    buildTabBar(view, store, cols);
     putCentered(view, Math.floor(rows / 2), [{ text: '没有打开的文件 — 按 C-x C-f 打开或 C-x C-n 新建', style: { color: THEME.muted } }], cols);
-    buildEchoLine(view, store, cols, rows, 'C-x C-f open · C-x C-n new · C-x o switch · C-x C-c quit', tick);
+    buildEchoLine(view, store, cols, rows, 'C-x C-f open · C-x C-n new · C-x o switch · C-x k close · C-x C-c quit', tick);
     return;
   }
   const keywords = store.todoCfg.keywords;
@@ -419,21 +570,8 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
   const vis = visibleLineIndices(doc.lines, doc.folds, keywords);
   const now = new Date();
 
-  // Header
-  const fileLabel = doc.path ? displayPath(doc.path) : 'untitled';
-  const left: Span[] = [
-    { text: ' JOJO ', style: { color: THEME.brandBright, bold: true } },
-    { text: ' ' + fileLabel, style: { color: THEME.headerFg, bold: true } },
-  ];
-  if (doc.modified) left.push({ text: ' ●', style: { color: THEME.error, bold: true } });
-  left.push({ text: doc.isNew ? '  new' : '  org-mode', style: { color: THEME.muted } });
-  const right: Span[] = [];
-  if (store.activeClock) {
-    right.push({ text: `⏱ ${formatHMS(Date.now() - store.activeClock.startMs)}`, style: { color: THEME.yellow, bold: true } });
-    right.push({ text: '  ', style: {} });
-  }
-  right.push({ text: 'CUA ', style: { color: THEME.muted } });
-  putLine(view, 0, barLine(left, right, cols, THEME.headerBg, THEME.headerFg), cols);
+  // Tab bar
+  buildTabBar(view, store, cols);
 
   // Body
   for (let k = 0; k < bodyH; k++) {
@@ -614,6 +752,7 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
   }
 
   // Status bar
+  const fileLabel = doc.path ? displayPath(doc.path) : 'untitled';
   const hInfo = findHeadingAtOrBefore(doc.lines, doc.cursor.line, keywords);
   const todoPart = hInfo?.info.todo ? `  [${hInfo.info.todo}]` : '';
   const leftStatus: Span[] = [
@@ -647,7 +786,7 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
     store,
     cols,
     rows,
-    'C-h 帮助 · M-x 命令 · C-x C-f 打开 · C-x o 切换缓冲 · C-x k 关闭 · C-x C-c 退出',
+    'C-h 帮助 · M-x 命令 · C-x C-f 打开 · C-x o / ←→ / M-1…9 切标签 · C-x k 关闭 · C-x C-c 退出',
     tick,
   );
 }

@@ -26,7 +26,8 @@ export interface HitRegion {
   hint?: string;
   /** Index into the welcome screen's recent-file list, when applicable. */
   welcomeIndex?: number;
-  onClick: (x: number, y: number) => void;
+  /** `button` is the SGR button index (0 left, 1 middle); undefined for a plain click path. */
+  onClick: (x: number, y: number, button?: number) => void;
 }
 
 export interface View {
