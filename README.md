@@ -29,7 +29,8 @@
 
 ```bash
 make help          # 查看所有目标
-make install       # 安装依赖（含 devDependencies）并校验 esbuild 可用
+make install       # 装依赖 → 构建原生二进制 → 复制到 ~/.local/bin/jojo（终端直接 jojo 可跑）
+make deps          # 只安装依赖（含 devDependencies）并校验 esbuild 可用
 make deps-check    # 打印 node/npm 与依赖状态（不安装）
 make build         # 构建 dist/jojo.js
 make binary        # 构建 dist/jojo 原生可执行文件、dist/jojo-standalone.mjs 与 release/ 压缩包
@@ -38,12 +39,14 @@ make check         # 类型检查 + 全部测试
 make smoke         # tmux 端到端冒烟测试（会先 make all）
 make run FILE=~/org/todo.org   # 以 JS 入口运行
 make run-binary FILE=~/org/todo.org
-make link          # npm link
+make link          # 把 dist/jojo.js 软链到 ~/.local/bin/jojo（开发用）
 make clean         # 清理 dist/ release/ 与临时文件
 make distclean     # clean 并删除 node_modules
 ```
 
 `make run` 默认使用 `node dist/jojo.js`；`make run-binary` 会先构建再执行 `./dist/jojo`。`make binary` 需要 Node.js ≥ 25.5（当前环境 Node 26.13.1）。
+
+`make install` 等价于 `make deps` + `make binary`，再把 `dist/jojo` 以 `install -m 755` 复制到 `$(HOME)/.local/bin/jojo`，随后执行该文件验证并检查目录是否已在 `PATH` 中（不在则打印 `WARN` 与 bash/fish 两种加法）。目标目录可用 `BINDIR=` 覆盖，例如 `make install BINDIR=/usr/local/bin`（通常需 root）。注意 `install` 是**复制**，与 `link` 的**软链**互斥：`make link` 会用 `dist/jojo.js` 的符号链接覆盖同名文件，改动源码后重新 `make build` 即生效，代价是依赖本仓库位置与 `node_modules`。
 
 所有构建类目标（`build` / `binary` / `typecheck` / `test` / `smoke` / `run` / `link`）都会先确保依赖就绪：`node_modules` 缺失，或 `package.json` / `package-lock.json` 比安装戳 `node_modules/.jojo-deps.stamp` 更新时，会自动执行 `npm install --include=dev` 并校验依赖齐全、esbuild 原生二进制可用（npm 的 install-scripts 策略可能拦截 esbuild 的 postinstall，此时用 `npm rebuild esbuild` 修复），因此全新克隆的仓库直接 `make all` 即可。`make clean` 保留依赖，`make distclean` 会连同 `node_modules` 一起删除。缺少 `node` / `npm`、Node 版本过低（构建 < 20，SEA < 25.5）或缺少 `tmux` 时，Makefile 会先给出带修复命令的错误提示，而不是抛 `ERR_MODULE_NOT_FOUND`。
 
@@ -62,7 +65,14 @@ cd /home/wei/Work/jojo
 ./dist/jojo --logo
 ```
 
-可复制到 PATH 中使用：
+装进 PATH（一条命令：装依赖 + 构建 + 复制到 `~/.local/bin` + 验证）：
+
+```bash
+make install
+jojo
+```
+
+等价的底层做法（已有 `dist/jojo` 时）：
 
 ```bash
 install -m 755 dist/jojo ~/.local/bin/jojo   # 若 ~/.local/bin 在 PATH 中
@@ -99,8 +109,10 @@ npm run build:all      # 同时执行以上两步
 node dist/jojo.js
 node dist/jojo.js ~/org/todo.org
 
-# 安装成全局命令 jojo（二选一）：
-npm link
+# 安装成全局命令 jojo：
+make link              # 软链 dist/jojo.js 到 ~/.local/bin（用户级，无需 root）
+make install           # 或复制 SEA 原生二进制到 ~/.local/bin（见方式一）
+npm link               # 以下两种装进 npm 全局前缀（本机为 /usr），需要 root
 npm install -g .
 jojo
 ```

@@ -15,12 +15,17 @@ LOCKFILE     := $(wildcard package-lock.json)
 # dist/jojo.js 用 esbuild 的 packages:"external"，运行时依赖仍需 node_modules。
 REQUIRED_PACKAGES := esbuild tsx typescript ink react react-reconciler string-width
 
+# 用户级安装目录：make install 把原生二进制复制到这里，使其可直接在终端执行。
+# 覆盖示例：make install BINDIR=/usr/local/bin（该目录通常需 root）。
+BINDIR ?= $(HOME)/.local/bin
+
 .PHONY: help install deps deps-check build binary all check typecheck test smoke run run-binary link clean distclean version
 
 help:
 	@printf '%s\n' \
 	  'JOJO — Makefile 目标:' \
-	  '  make install       安装依赖（含 devDependencies）并校验 esbuild 可用' \
+	  '  make install       装依赖 + 构建原生二进制 + 复制到 $(BINDIR)/jojo（终端可直接跑 jojo）' \
+	  '  make deps          只安装依赖（含 devDependencies）并校验 esbuild 可用' \
 	  '  make deps-check    打印依赖与环境状态（不安装）' \
 	  '  make build         构建 dist/jojo.js（依赖缺失时自动先安装）' \
 	  '  make binary        构建 dist/jojo 原生可执行文件、单文件 JS 与 release 压缩包' \
@@ -31,7 +36,7 @@ help:
 	  '  make smoke         tmux 端到端冒烟测试（原生二进制）' \
 	  '  make run           运行 dist/jojo.js（可用 FILE=xxx.org）' \
 	  '  make run-binary    构建并运行原生可执行文件' \
-	  '  make link          把 jojo 命令链接到 ~/.local/bin（需该目录在 PATH 中）' \
+	  '  make link          把 dist/jojo.js 软链到 $(BINDIR)/jojo（开发用：改动即时生效，但依赖本仓库与 node_modules）' \
 	  '  make clean         清理构建产物 dist/ release/ 与临时文件' \
 	  '  make distclean     清理构建产物并删除 node_modules' \
 	  '  make version       打印当前版本' \
@@ -48,7 +53,7 @@ require_npm = command -v "$(NPM)" >/dev/null 2>&1 || { echo "ERROR: 找不到 np
 # （npm 的 install-scripts 策略会拦截 esbuild 的 postinstall）。
 verify_deps = for p in $(REQUIRED_PACKAGES); do [ -d "node_modules/$$p" ] || { echo "ERROR: node_modules 中缺少依赖 $$p（安装不完整？）"; exit 1; }; done; "$(NODE)" -e 'import("esbuild").then(m=>m.transformSync("const x: number = 1",{loader:"ts"})).catch(()=>process.exit(1))' || { echo "ERROR: esbuild 无法执行（原生二进制缺失或被 npm install-scripts 策略拦截）。请执行: $(NPM) rebuild esbuild；必要时 $(NPM) install-scripts approve esbuild"; exit 1; }
 
-install:
+deps:
 	@$(call require_npm)
 	@$(call check_node,$(MIN_NODE),npm 自身也需要 node 才能运行)
 	$(NPM) install --include=dev || { echo "ERROR: $(NPM) install 失败（检查网络或 registry 配置）"; exit 1; }
@@ -56,7 +61,15 @@ install:
 	@touch $(DEPS_STAMP)
 	@echo "deps=ok — 依赖安装完成（esbuild 及运行时依赖校验通过）"
 
-deps: install
+# 用户级安装：装依赖 → 构建 SEA 原生二进制 → 复制到 PATH → 验证。
+install: deps binary
+	@mkdir -p "$(BINDIR)" || { echo "ERROR: 无法创建 $(BINDIR)"; exit 1; }
+	@install -m 755 dist/jojo "$(BINDIR)/jojo" || { echo "ERROR: 复制到 $(BINDIR)/jojo 失败（权限不足？换用 BINDIR=... 或 sudo/pkexec）"; exit 1; }
+	@ver=$$("$(BINDIR)/jojo" --version 2>&1) || { echo "ERROR: 安装后的 jojo 无法执行：$$ver"; exit 1; }; \
+	echo "installed=$(BINDIR)/jojo ($$ver)"
+	@case ":$$PATH:" in *":$(BINDIR):"*) \
+		echo "path=ok — $(BINDIR) 已在 PATH 中，终端里直接执行 jojo 即可" ;; \
+	* ) echo "WARN: $(BINDIR) 不在当前 PATH 中 — 请先加入（bash: export PATH=\"$(BINDIR):\$$PATH\"；fish: fish_add_path $(BINDIR)）" ;; esac
 
 $(DEPS_STAMP): package.json $(LOCKFILE)
 	@printf '==> 依赖未就绪（node_modules 缺失或依赖声明已变更）— 自动安装中…\n'
@@ -72,7 +85,7 @@ deps-check:
 	  "$(shell command -v $(NODE) 2>/dev/null || echo MISSING)" \
 	  "$(shell $(NODE) -v 2>/dev/null || echo '-')" \
 	  "$(shell command -v $(NPM) 2>/dev/null || echo MISSING)"
-	@if [ -f "$(DEPS_STAMP)" ]; then echo "deps=ready — 校验 $(REQUIRED_PACKAGES) 与 esbuild 原生二进制"; $(call verify_deps) && echo "deps=ok"; else echo "deps=missing — 运行 make install（make build/binary/test 也会自动安装）"; fi
+	@if [ -f "$(DEPS_STAMP)" ]; then echo "deps=ready — 校验 $(REQUIRED_PACKAGES) 与 esbuild 原生二进制"; $(call verify_deps) && echo "deps=ok"; else echo "deps=missing — 运行 make deps（make install/build/binary/test 也会自动安装）"; fi
 
 build: $(DEPS_STAMP)
 	@$(call check_node,$(MIN_NODE),构建 dist/jojo.js 需要 node 运行 esbuild)
