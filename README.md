@@ -1,6 +1,6 @@
-# JOJO 🦜
+# Coo 🦜
 
-**JOJO** 是一个独立的终端 org-mode 编辑器（不是 DSH-TUI 插件），使用与当前 DSH-TUI 相同的图形技术栈构建：**React 19 + Ink 终端渲染器（react-reconciler）**，配合**真彩色半块像素画**渲染金太阳鹦鹉 logo 与小动画。它融合标准 Emacs 快捷键与 `cua-mode` 习惯，支持带实时候选弹窗的自动补全（文件路径、日期、标签、优先级、M-x 命令）、顶部多文件标签栏（点击/中键关闭/快捷键切换）、行号显示、鼠标点击、欢迎界面、标题折叠、TODO、标签、优先级、日程/截止日期、议程、表格编辑与 `#+TBLFM` 公式、时钟计时、代码块执行和 `#+RESULTS:` 回写。
+**Coo** 是一个独立的终端 org-mode 编辑器（不是 DSH-TUI 插件），使用与当前 DSH-TUI 相同的图形技术栈构建：**React 19 + Ink 终端渲染器（react-reconciler）**，配合**真彩色半块像素画**渲染金太阳鹦鹉 logo 与小动画。它融合标准 Emacs 快捷键与 `cua-mode` 习惯，支持带实时候选弹窗的自动补全（文件路径、日期、标签、优先级、M-x 命令）、顶部多文件标签栏（点击/中键关闭/快捷键切换）、行号显示、鼠标点击、欢迎界面、标题折叠、TODO、标签、优先级、日程/截止日期、议程、表格编辑与 `#+TBLFM` 公式、时钟计时、代码块执行和 `#+RESULTS:` 回写。
 
 ```
                                        ▄▄▀▀▄▄▀▀     ▄
@@ -16,7 +16,7 @@
                                ▀▀▀▀▄   ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄
                                  ▀▀▀▄▄▄▄▀▀▀▀▀▀▀▀▄▄▄▄▀▀▀▀▄
                                  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                                      ◈  J O J O  ◈
+                                       ◈  C O O  ◈
 ```
 
 （欢迎页实际显示的是 24 位真彩色金太阳鹦鹉：黄色身体、橙红脸颊、黑色喙、白眼圈、绿色翅膀 + 蓝色翼尖、青蓝色长尾，站在带叶子的树枝上，并有眨眼、轻微起伏、尾羽摆动、星光闪烁的小动画。）
@@ -29,26 +29,26 @@
 
 ```bash
 make help          # 查看所有目标
-make install       # 装依赖 → 构建原生二进制 → 复制到 ~/.local/bin/jojo（终端直接 jojo 可跑）
+make install       # 装依赖 → 构建原生二进制 → 复制到 ~/.local/bin/coo（终端直接 coo 可跑）
 make deps          # 只安装依赖（含 devDependencies）并校验 esbuild 可用
 make deps-check    # 打印 node/npm 与依赖状态（不安装）
-make build         # 构建 dist/jojo.js
-make binary        # 构建 dist/jojo 原生可执行文件、dist/jojo-standalone.mjs 与 release/ 压缩包
+make build         # 构建 dist/coo.js
+make binary        # 构建 dist/coo 原生可执行文件、dist/coo-standalone.mjs 与 release/ 压缩包
 make all           # build + binary
 make check         # 类型检查 + 全部测试
 make smoke         # tmux 端到端冒烟测试（会先 make all）
 make run FILE=~/org/todo.org   # 以 JS 入口运行
 make run-binary FILE=~/org/todo.org
-make link          # 把 dist/jojo.js 软链到 ~/.local/bin/jojo（开发用）
+make link          # 把 dist/coo.js 软链到 ~/.local/bin/coo（开发用）
 make clean         # 清理 dist/ release/ 与临时文件
 make distclean     # clean 并删除 node_modules
 ```
 
-`make run` 默认使用 `node dist/jojo.js`；`make run-binary` 会先构建再执行 `./dist/jojo`。`make binary` 需要 Node.js ≥ 25.5（当前环境 Node 26.13.1）。
+`make run` 默认使用 `node dist/coo.js`；`make run-binary` 会先构建再执行 `./dist/coo`。`make binary` 需要 Node.js ≥ 25.5（当前环境 Node 26.13.1）。
 
-`make install` 等价于 `make deps` + `make binary`，再把 `dist/jojo` 以 `install -m 755` 复制到 `$(HOME)/.local/bin/jojo`，随后执行该文件验证并检查目录是否已在 `PATH` 中（不在则打印 `WARN` 与 bash/fish 两种加法）。目标目录可用 `BINDIR=` 覆盖，例如 `make install BINDIR=/usr/local/bin`（通常需 root）。注意 `install` 是**复制**，与 `link` 的**软链**互斥：`make link` 会用 `dist/jojo.js` 的符号链接覆盖同名文件，改动源码后重新 `make build` 即生效，代价是依赖本仓库位置与 `node_modules`。
+`make install` 等价于 `make deps` + `make binary`，再把 `dist/coo` 以 `install -m 755` 复制到 `$(HOME)/.local/bin/coo`，随后执行该文件验证并检查目录是否已在 `PATH` 中（不在则打印 `WARN` 与 bash/fish 两种加法）。目标目录可用 `BINDIR=` 覆盖，例如 `make install BINDIR=/usr/local/bin`（通常需 root）。注意 `install` 是**复制**，与 `link` 的**软链**互斥：`make link` 会用 `dist/coo.js` 的符号链接覆盖同名文件，改动源码后重新 `make build` 即生效，代价是依赖本仓库位置与 `node_modules`。
 
-所有构建类目标（`build` / `binary` / `typecheck` / `test` / `smoke` / `run` / `link`）都会先确保依赖就绪：`node_modules` 缺失，或 `package.json` / `package-lock.json` 比安装戳 `node_modules/.jojo-deps.stamp` 更新时，会自动执行 `npm install --include=dev` 并校验依赖齐全、esbuild 原生二进制可用（npm 的 install-scripts 策略可能拦截 esbuild 的 postinstall，此时用 `npm rebuild esbuild` 修复），因此全新克隆的仓库直接 `make all` 即可。`make clean` 保留依赖，`make distclean` 会连同 `node_modules` 一起删除。缺少 `node` / `npm`、Node 版本过低（构建 < 20，SEA < 25.5）或缺少 `tmux` 时，Makefile 会先给出带修复命令的错误提示，而不是抛 `ERR_MODULE_NOT_FOUND`。
+所有构建类目标（`build` / `binary` / `typecheck` / `test` / `smoke` / `run` / `link`）都会先确保依赖就绪：`node_modules` 缺失，或 `package.json` / `package-lock.json` 比安装戳 `node_modules/.coo-deps.stamp` 更新时，会自动执行 `npm install --include=dev` 并校验依赖齐全、esbuild 原生二进制可用（npm 的 install-scripts 策略可能拦截 esbuild 的 postinstall，此时用 `npm rebuild esbuild` 修复），因此全新克隆的仓库直接 `make all` 即可。`make clean` 保留依赖，`make distclean` 会连同 `node_modules` 一起删除。缺少 `node` / `npm`、Node 版本过低（构建 < 20，SEA < 25.5）或缺少 `tmux` 时，Makefile 会先给出带修复命令的错误提示，而不是抛 `ERR_MODULE_NOT_FOUND`。
 
 ## 安装与运行
 
@@ -56,84 +56,84 @@ make distclean     # clean 并删除 node_modules
 
 ### 方式一：直接运行已编译的原生可执行程序（推荐）
 
-`dist/jojo` 是通过 Node.js SEA（Single Executable Application）打包的独立可执行文件，**运行时不需要安装 Node.js，也不需要 `node_modules`**：
+`dist/coo` 是通过 Node.js SEA（Single Executable Application）打包的独立可执行文件，**运行时不需要安装 Node.js，也不需要 `node_modules`**：
 
 ```bash
-cd /home/wei/Work/jojo
-./dist/jojo                 # 启动 JOJO
-./dist/jojo ~/org/todo.org  # 带文件启动
-./dist/jojo --logo
+cd /home/wei/Work/coo
+./dist/coo                 # 启动 Coo
+./dist/coo ~/org/todo.org  # 带文件启动
+./dist/coo --logo
 ```
 
 装进 PATH（一条命令：装依赖 + 构建 + 复制到 `~/.local/bin` + 验证）：
 
 ```bash
 make install
-jojo
+coo
 ```
 
-等价的底层做法（已有 `dist/jojo` 时）：
+等价的底层做法（已有 `dist/coo` 时）：
 
 ```bash
-install -m 755 dist/jojo ~/.local/bin/jojo   # 若 ~/.local/bin 在 PATH 中
-jojo
+install -m 755 dist/coo ~/.local/bin/coo   # 若 ~/.local/bin 在 PATH 中
+coo
 ```
 
-发布压缩包位于 `release/jojo-1.0.0-linux-x64.tar.gz`（含 `jojo`、`README.md`、`LICENSE` 及 `.sha256` 校验文件）：
+发布压缩包位于 `release/coo-1.0.0-linux-x64.tar.gz`（含 `coo`、`README.md`、`LICENSE` 及 `.sha256` 校验文件）：
 
 ```bash
-tar -xzf release/jojo-1.0.0-linux-x64.tar.gz -C ~/.local/bin jojo
+tar -xzf release/coo-1.0.0-linux-x64.tar.gz -C ~/.local/bin coo
 ```
 
 说明：当前预编译二进制面向 `linux-x64`（当前机器 ABI），由系统 Node 二进制注入应用包生成，因此依赖当前系统提供的基础共享库（glibc/libuv 等）；在其他发行版/架构上请重新执行 `npm run build:binary`，或使用下面的单文件 JS 版本。
 
 ### 方式二：单文件 JS（只有 Node.js、没有 `node_modules` 时）
 
-`dist/jojo-standalone.mjs` 已内联 React/Ink/yoga 等全部依赖：
+`dist/coo-standalone.mjs` 已内联 React/Ink/yoga 等全部依赖：
 
 ```bash
-node dist/jojo-standalone.mjs
-node dist/jojo-standalone.mjs ~/org/todo.org
+node dist/coo-standalone.mjs
+node dist/coo-standalone.mjs ~/org/todo.org
 ```
 
 ### 方式三：源码/开发构建
 
 ```bash
-cd /home/wei/Work/jojo
+cd /home/wei/Work/coo
 npm install
-npm run build          # 生成 dist/jojo.js（依赖 node_modules 的轻量入口）
-npm run build:binary   # 重新生成 dist/jojo 原生可执行文件、dist/jojo-standalone.mjs 与 release/ 压缩包
+npm run build          # 生成 dist/coo.js（依赖 node_modules 的轻量入口）
+npm run build:binary   # 重新生成 dist/coo 原生可执行文件、dist/coo-standalone.mjs 与 release/ 压缩包
 npm run build:all      # 同时执行以上两步
 
 # 直接运行：
-node dist/jojo.js
-node dist/jojo.js ~/org/todo.org
+node dist/coo.js
+node dist/coo.js ~/org/todo.org
 
-# 安装成全局命令 jojo：
-make link              # 软链 dist/jojo.js 到 ~/.local/bin（用户级，无需 root）
+# 安装成全局命令 coo：
+make link              # 软链 dist/coo.js 到 ~/.local/bin（用户级，无需 root）
 make install           # 或复制 SEA 原生二进制到 ~/.local/bin（见方式一）
 npm link               # 以下两种装进 npm 全局前缀（本机为 /usr），需要 root
 npm install -g .
-jojo
+coo
 ```
 
-`npm run build:binary` 使用 Node.js 内置的 `--build-sea`（需要 Node.js ≥ 25.5；当前环境为 Node 26.13.1）；若 Node 版本较旧，仍会生成可独立运行的 `dist/jojo-standalone.mjs`，之后用 `node dist/jojo-standalone.mjs` 运行。原生二进制包含完整的 Node.js 运行时与全部应用代码，体积约 65 MB。
+`npm run build:binary` 使用 Node.js 内置的 `--build-sea`（需要 Node.js ≥ 25.5；当前环境为 Node 26.13.1）；若 Node 版本较旧，仍会生成可独立运行的 `dist/coo-standalone.mjs`，之后用 `node dist/coo-standalone.mjs` 运行。原生二进制包含完整的 Node.js 运行时与全部应用代码，体积约 65 MB。
 
 常用命令：
 
 ```bash
-jojo [文件.org]     # 启动并显示欢迎页；带文件参数时按任意键进入该文件
-jojo --logo         # 在终端打印金太阳鹦鹉像素 logo（真彩色半块字符）
-jojo --help
-jojo --version
+coo [文件.org]     # 启动并显示欢迎页；带文件参数时按任意键进入该文件
+coo --logo         # 在终端打印金太阳鹦鹉像素 logo（真彩色半块字符）
+coo --help
+coo --version
 ```
 
 环境变量：
 
 | 变量 | 作用 |
 | --- | --- |
-| `JOJO_DIR` | 默认 org 目录（默认 `~/org`），也是欢迎页“打开文件”和议程扫描的根目录 |
-| `XDG_CONFIG_HOME` | 决定状态文件位置：`$XDG_CONFIG_HOME/jojo/state.json`（默认 `~/.config/jojo/state.json`） |
+| `COO_DIR` | 默认 org 目录（默认 `~/org`），也是欢迎页“打开文件”和议程扫描的根目录 |
+| `XDG_CONFIG_HOME` | 决定状态文件位置：`$XDG_CONFIG_HOME/coo/state.json`（默认 `~/.config/coo/state.json`） |
 | `NO_COLOR=1` | 禁用彩色输出 |
 
 ---
@@ -142,7 +142,7 @@ jojo --version
 
 每次启动都会显示欢迎页（即使命令行带了文件）：
 
-- 金太阳鹦鹉像素画 + `JOJO` 标题 + 小动画（约 150ms 一帧，眨眼约每 3.9 秒一次）。
+- 金太阳鹦鹉像素画 + `Coo` 标题 + 小动画（约 150ms 一帧，眨眼约每 3.9 秒一次）。
 - 可点击按钮：`[ 新建笔记 ]`（在 `~/org/YYYY-MM-DD.org` 新建/打开当日笔记）、`[ 打开文件 ]`（浏览 `~/org` 文件选择器）、`[ 退出 ]`。
 - **最近文件**：最多 5 条，默认高亮/聚焦第一条；`↑`/`↓`（或 `k`/`j`）移动选择，`Enter` 打开选中项，也可鼠标悬停/点击或按 `1`–`9` 直接打开对应序号。
 - 快捷键速查和底部提示条。
@@ -154,7 +154,7 @@ jojo --version
 
 ## 键盘操作
 
-JOJO 实现了标准 Emacs 的 **前缀键状态机**（`C-x`、`C-c`、`C-c C-x` 等；状态栏下方回显区显示当前前缀，`C-g` 取消），同时启用 **CUA 习惯** 的剪贴板/撤销：
+Coo 实现了标准 Emacs 的 **前缀键状态机**（`C-x`、`C-c`、`C-c C-x` 等；状态栏下方回显区显示当前前缀，`C-g` 取消），同时启用 **CUA 习惯** 的剪贴板/撤销：
 
 > **CUA 与 Emacs 前缀的协调规则**：有选区时 `C-c` = 复制、`C-x` = 剪切、`C-z` = 撤销、`C-v` = 粘贴；没有选区时 `C-c`/`C-x` 作为 Emacs 前缀（如 `C-c C-t`、`C-x C-s`）。`Shift+方向键` 与 `C-SPC` 设置标记/扩展选区。
 
@@ -296,7 +296,7 @@ JOJO 实现了标准 Emacs 的 **前缀键状态机**（`C-x`、`C-c`、`C-c C-x
 
 ```org
 #+begin_src python3 :results output
-print("hello jojo")
+print("hello coo")
 #+end_src
 ```
 
@@ -319,8 +319,8 @@ print("hello jojo")
 
 ## 数据与文件
 
-- 默认目录 `~/org`（`JOJO_DIR` 可覆盖）；文件读写为 UTF-8，保留原有 CRLF 归一化为 LF，保存时末尾带换行。
-- 最近文件列表保存在 `~/.config/jojo/state.json`（最多 12 条，显示前 5 条；不存在的文件自动过滤）。
+- 默认目录 `~/org`（`COO_DIR` 可覆盖）；文件读写为 UTF-8，保留原有 CRLF 归一化为 LF，保存时末尾带换行。
+- 最近文件列表保存在 `~/.config/coo/state.json`（最多 12 条，显示前 5 条；不存在的文件自动过滤）。
 - 议程会扫描 `~/org` 下最多 4 层目录、最多 200 个 `.org` 文件（忽略隐藏目录和 `node_modules`）。
 - 打开的文件会保留在缓冲区列表中，并在编辑器顶部的标签栏里逐个列出：左键点击切换、中键点击关闭；`C-x o` / `C-x Left` / `C-x Right` / `M-1`…`M-9` 循环或直达；`C-x k` 关闭当前缓冲区（有修改时确认保存），关闭最后一个缓冲区返回欢迎页。
 - 新建文件/新建笔记在第一次保存前不会写入磁盘；`C-x k` 与 `C-x C-c` 会对有修改的缓冲区弹出确认框。
@@ -330,7 +330,7 @@ print("hello jojo")
 ## 图形技术说明
 
 - **渲染器**：React 19 + [Ink 8](https://github.com/vadimdemedes/ink)（与 DSH-TUI 同源的 React-reconciler 终端渲染方式），启用 alternate screen 全屏渲染。
-- **像素画**：金太阳鹦鹉为 28×26 的像素网格，用 24 位真彩色 `▀`/`▄` 半块字符逐格渲染（每字符表达上下两个像素）。这是 DSH-TUI 在无 Kitty/Sixel 图形协议时同样采用的通用回退技术，因此 JOJO 在任意现代终端（包括 tmux/SSH）都能显示完整彩色像素画；Ink/chalk 会在非真彩色终端自动降级到 256/16 色。
+- **像素画**：金太阳鹦鹉为 28×26 的像素网格，用 24 位真彩色 `▀`/`▄` 半块字符逐格渲染（每字符表达上下两个像素）。这是 DSH-TUI 在无 Kitty/Sixel 图形协议时同样采用的通用回退技术，因此 Coo 在任意现代终端（包括 tmux/SSH）都能显示完整彩色像素画；Ink/chalk 会在非真彩色终端自动降级到 256/16 色。
 - **动画**：`src/ui/logo.ts` 基于 tick 生成帧：整体轻微弹跳、眼皮闭合眨眼、尾羽左右摆动、周围星光闪烁；欢迎页每 150ms 更新一帧。
 - **输入层**：自定义 stdin 桥接 `src/input/mouse.ts` 负责：
   - 解析并剥离 SGR 鼠标序列（单击/移动/滚轮），转成应用内事件做区域命中；
@@ -347,8 +347,8 @@ print("hello jojo")
 ```bash
 npm test          # 54 个单元/交互测试（org 解析、表格、时钟、代码块/大小写、标题与 #+ 高亮、输入、补全、logo、状态机/鼠标、标签栏）
 npm run typecheck # tsc --noEmit
-npm run build     # esbuild 打包到 dist/jojo.js
-npm run smoke     # 需要 tmux；在独立 tmux socket 里做端到端冒烟测试（欢迎页、TODO、鼠标折叠、标签栏渲染/点击/中键关闭、保存、表格公式、命令行补全、退出；默认测试 dist/jojo 原生二进制，JOJO_SMOKE_JS=1 测试 dist/jojo.js）
+npm run build     # esbuild 打包到 dist/coo.js
+npm run smoke     # 需要 tmux；在独立 tmux socket 里做端到端冒烟测试（欢迎页、TODO、鼠标折叠、标签栏渲染/点击/中键关闭、保存、表格公式、命令行补全、退出；默认测试 dist/coo 原生二进制，COO_SMOKE_JS=1 测试 dist/coo.js）
 npm run dev       # 直接 tsx 运行源码
 ```
 

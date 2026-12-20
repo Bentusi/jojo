@@ -1,13 +1,13 @@
 ---
 name: verify
-description: Full verification pipeline for JOJO — build, typecheck, unit tests, and tmux smoke test. Use before declaring a change complete or before committing/releasing.
+description: Full verification pipeline for Coo — build, typecheck, unit tests, and tmux smoke test. Use before declaring a change complete or before committing/releasing.
 ---
 
-Run the full JOJO verification pipeline from the repo root, in order, stopping on first failure:
+Run the full Coo verification pipeline from the repo root, in order, stopping on first failure:
 
-1. `make all` — build `dist/jojo.js`, the SEA binary, standalone mjs, and release tarball.
+1. `make all` — build `dist/coo.js`, the SEA binary, standalone mjs, and release tarball.
 2. `make check` — TypeScript typecheck (`tsc --noEmit`) + all unit tests (`node --import tsx --test tests/*.test.ts`).
-3. `make smoke` — end-to-end tmux test against the native binary (needs tmux; if the binary is unavailable, `JOJO_SMOKE_JS=1 npm run smoke` runs against `dist/jojo.js` instead).
+3. `make smoke` — end-to-end tmux test against the native binary (needs tmux; if the binary is unavailable, `COO_SMOKE_JS=1 npm run smoke` runs against `dist/coo.js` instead).
 
 On failure:
 - Typecheck/test: report the exact error lines and the offending file:line.

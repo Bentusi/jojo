@@ -1,7 +1,7 @@
 import React from 'react';
 import { render } from 'ink';
 import { createInputBridge } from './input/mouse.ts';
-import { JojoStore } from './store.ts';
+import { CooStore } from './store.ts';
 import { App } from './ui/App.tsx';
 import { PARROT_PALETTE, parrotPairs } from './ui/logo.ts';
 
@@ -11,20 +11,20 @@ process.stdout.on('error', (err: NodeJS.ErrnoException) => {
 
 const VERSION = '1.0.0';
 
-const HELP = `JOJO ${VERSION} — org-mode 终端编辑器 (Emacs/CUA 快捷键 · 鼠标 · 金太阳鹦鹉)
+const HELP = `Coo ${VERSION} — org-mode 终端编辑器 (Emacs/CUA 快捷键 · 鼠标 · 金太阳鹦鹉)
 
 用法:
-  jojo [文件.org]        打开 JOJO（每次启动显示欢迎页）
-  jojo --logo            在终端打印金太阳鹦鹉像素 logo
-  jojo --help            显示本帮助
-  jojo --version         显示版本
+  coo [文件.org]         打开 Coo（每次启动显示欢迎页）
+  coo --logo             在终端打印金太阳鹦鹉像素 logo
+  coo --help             显示本帮助
+  coo --version          显示版本
 
 环境变量:
-  JOJO_DIR=~/some/dir    默认 org 目录（默认 ~/org）
+  COO_DIR=~/some/dir     默认 org 目录（默认 ~/org）
   NO_COLOR=1             禁用彩色
 
 默认目录: ~/org
-最近文件与状态保存在 ~/.config/jojo/state.json
+最近文件与状态保存在 ~/.config/coo/state.json
 `;
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     return;
   }
   if (args.includes('--version') || args.includes('-v')) {
-    process.stdout.write(`jojo ${VERSION}\n`);
+    process.stdout.write(`coo ${VERSION}\n`);
     return;
   }
   if (args.includes('--logo')) {
@@ -81,12 +81,12 @@ async function main(): Promise<void> {
     return;
   }
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    process.stderr.write('jojo 需要在交互式终端 (TTY) 中运行。使用 `jojo --help` 查看帮助。\n');
+    process.stderr.write('coo 需要在交互式终端 (TTY) 中运行。使用 `coo --help` 查看帮助。\n');
     process.exitCode = 1;
     return;
   }
   const fileArg = args.find((a) => !a.startsWith('-'));
-  const store = new JojoStore({ initialFile: fileArg });
+  const store = new CooStore({ initialFile: fileArg });
   store.viewport = {
     rows: process.stdout.rows || 24,
     cols: process.stdout.columns || 80,
@@ -138,6 +138,6 @@ main().catch((err) => {
   } catch {
     // ignore
   }
-  process.stderr.write(`jojo fatal: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
+  process.stderr.write(`coo fatal: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
   process.exit(1);
 });

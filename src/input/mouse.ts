@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
-export interface JojoMouseEvent {
+export interface CooMouseEvent {
   type: 'click' | 'move' | 'wheel';
   x: number; // 0-based column
   y: number; // 0-based row
@@ -25,7 +25,7 @@ const ENABLE_MOUSE = '\x1b[?1000h\x1b[?1003h\x1b[?1006h';
 const DISABLE_MOUSE = '\x1b[?1006l\x1b[?1003l\x1b[?1000l';
 
 /** Parse one SGR mouse sequence body (`<b;x;y` + terminator). */
-export function parseSgrMouse(params: string, final: string): JojoMouseEvent | null {
+export function parseSgrMouse(params: string, final: string): CooMouseEvent | null {
   const nums = params.split(';').map((n) => Number(n));
   if (nums.length < 3 || nums.some((n) => !Number.isFinite(n))) return null;
   const b = nums[0];

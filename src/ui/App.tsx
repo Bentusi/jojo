@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Text, useApp, useCursor, useInput, usePaste, useWindowSize } from 'ink';
-import type { JojoStore } from '../store.ts';
+import type { CooStore } from '../store.ts';
 import type { InputBridge } from '../input/mouse.ts';
 import { buildView } from './view.ts';
 import { dispatchMouse } from './mouse.ts';
@@ -36,7 +36,7 @@ function ViewLine({ spans }: { spans: Span[] }): React.ReactElement {
 }
 
 export interface AppProps {
-  store: JojoStore;
+  store: CooStore;
   bridge: InputBridge;
 }
 

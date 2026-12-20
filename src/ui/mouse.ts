@@ -1,8 +1,8 @@
-import type { JojoStore } from '../store.ts';
-import type { JojoMouseEvent } from '../input/mouse.ts';
+import type { CooStore } from '../store.ts';
+import type { CooMouseEvent } from '../input/mouse.ts';
 import { buildView } from './view.ts';
 
-export function dispatchMouse(store: JojoStore, ev: JojoMouseEvent, cols: number, rows: number): void {
+export function dispatchMouse(store: CooStore, ev: CooMouseEvent, cols: number, rows: number): void {
   if (ev.type === 'move') {
     store.setHover(ev.x, ev.y);
     if (store.mode === 'welcome' && !store.overlay) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JojoStore } from '../src/store.ts';
+import { CooStore } from '../src/store.ts';
 import type { InkKey } from '../src/input/keys.ts';
 import { buildView } from '../src/ui/view.ts';
 import { dispatchMouse } from '../src/ui/mouse.ts';
@@ -29,28 +29,28 @@ const baseKey = (over: Partial<InkKey> = {}): InkKey => ({
   ...over,
 });
 
-function press(store: JojoStore, input: string, over: Partial<InkKey> = {}) {
+function press(store: CooStore, input: string, over: Partial<InkKey> = {}) {
   store.handleKey(input, baseKey(over));
 }
 
-function overlayKind(store: JojoStore): string | undefined {
+function overlayKind(store: CooStore): string | undefined {
   const o = store.overlay as { kind?: string } | null;
   return o?.kind;
 }
 
-function lineText(store: JojoStore, cols: number, rows: number, y: number): string {
+function lineText(store: CooStore, cols: number, rows: number, y: number): string {
   return buildView(store, cols, rows, 0)
     .lines[y]!.map((s) => s.text)
     .join('');
 }
 
 /** Hit regions of the tab bar (row 0), left to right. */
-function tabRegions(store: JojoStore, cols: number, rows: number) {
+function tabRegions(store: CooStore, cols: number, rows: number) {
   return buildView(store, cols, rows, 0).regions.filter((r) => r.y === 0);
 }
 
 const savedEnv = {
-  JOJO_DIR: process.env.JOJO_DIR,
+  COO_DIR: process.env.COO_DIR,
   XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
   WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY,
   DISPLAY: process.env.DISPLAY,
@@ -59,12 +59,12 @@ const savedEnv = {
 let orgPath = '';
 
 function setupEnv() {
-  const root = mkdtempSync(join(tmpdir(), 'jojo-tabs-'));
+  const root = mkdtempSync(join(tmpdir(), 'coo-tabs-'));
   orgPath = join(root, 'org');
   const configPath = join(root, 'config');
   mkdirSync(orgPath, { recursive: true });
   mkdirSync(configPath, { recursive: true });
-  process.env.JOJO_DIR = orgPath;
+  process.env.COO_DIR = orgPath;
   process.env.XDG_CONFIG_HOME = configPath;
   // keep clipboard operations deterministic and offline
   process.env.WAYLAND_DISPLAY = '';
@@ -80,7 +80,7 @@ function restoreEnv() {
 }
 
 /** Open three named files; the last one ends up active, in tab order. */
-function openThree(store: JojoStore): string[] {
+function openThree(store: CooStore): string[] {
   const files = ['alpha.org', 'beta.org', 'gamma.org'].map((n) => join(orgPath, n));
   files.forEach((f, i) => writeFileSync(f, `* File ${i + 1}\nbody ${i + 1}\n`, 'utf8'));
   for (const f of files) store.loadFile(f);
@@ -91,7 +91,7 @@ function openThree(store: JojoStore): string[] {
 test('tab bar lists every open buffer and highlights the active one', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     const [a, , c] = openThree(store);
 
@@ -124,7 +124,7 @@ test('tab bar lists every open buffer and highlights the active one', () => {
 test('clicking a tab switches buffers, middle click closes it', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     const [, b, c] = openThree(store);
     assert.equal(store.doc!.path, c);
@@ -158,7 +158,7 @@ test('clicking a tab switches buffers, middle click closes it', () => {
 test("middle click on a dirty tab asks first; Save writes, Don't Save discards", () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     const [a, b] = openThree(store);
     store.loadFile(a);
@@ -207,7 +207,7 @@ test("middle click on a dirty tab asks first; Save writes, Don't Save discards",
 test('C-x LEFT / C-x RIGHT cycle tabs and M-1…M-9 jump to one', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     const [a, b, c] = openThree(store);
     assert.equal(store.doc!.path, c);
@@ -239,7 +239,7 @@ test('C-x LEFT / C-x RIGHT cycle tabs and M-1…M-9 jump to one', () => {
 test('tabs that do not fit collapse into a +N marker around the active tab', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 40);
     const names = ['one.org', 'two.org', 'three.org', 'four.org', 'five.org', 'six.org', 'seven.org', 'eight.org'];
     for (const n of names) {
@@ -269,7 +269,7 @@ test('tabs that do not fit collapse into a +N marker around the active tab', () 
 test('same-named files get distinct, clickable tabs', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     mkdirSync(join(orgPath, 'work'), { recursive: true });
     const a = join(orgPath, 'todo.org');
@@ -301,7 +301,7 @@ test('same-named files get distinct, clickable tabs', () => {
 test('switch-to-buffer picks a tab from the minibuffer', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     const [a, , c] = openThree(store);
     assert.equal(store.doc!.path, c);
@@ -314,7 +314,7 @@ test('switch-to-buffer picks a tab from the minibuffer', () => {
 
     store.switchToBufferPrompt();
     assert.equal(overlayKind(store), 'minibuffer');
-    const o = store.overlay as Extract<NonNullable<JojoStore['overlay']>, { kind: 'minibuffer' }>;
+    const o = store.overlay as Extract<NonNullable<CooStore['overlay']>, { kind: 'minibuffer' }>;
     const items = o.completions ?? [];
     assert.deepEqual(items, ['alpha.org', 'beta.org', 'gamma.org']);
     store.clickCompletion(items.indexOf('alpha.org'));

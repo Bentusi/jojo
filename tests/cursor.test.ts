@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JojoStore } from '../src/store.ts';
+import { CooStore } from '../src/store.ts';
 import type { InkKey } from '../src/input/keys.ts';
 import { buildView } from '../src/ui/view.ts';
 import { strWidth } from '../src/text.ts';
@@ -28,11 +28,11 @@ const baseKey = (over: Partial<InkKey> = {}): InkKey => ({
   ...over,
 });
 
-function press(store: JojoStore, input: string, over: Partial<InkKey> = {}) {
+function press(store: CooStore, input: string, over: Partial<InkKey> = {}) {
   store.handleKey(input, baseKey(over));
 }
 
-function typeText(store: JojoStore, text: string) {
+function typeText(store: CooStore, text: string) {
   for (const ch of Array.from(text)) press(store, ch);
 }
 
@@ -47,25 +47,25 @@ function styleAtCell(view: ReturnType<typeof buildView>, x: number, y: number) {
 }
 
 test('view exposes IME cursor position for editor and input overlays', () => {
-  const root = mkdtempSync(join(tmpdir(), 'jojo-cursor-'));
+  const root = mkdtempSync(join(tmpdir(), 'coo-cursor-'));
   const orgPath = join(root, 'org');
   const configPath = join(root, 'config');
   mkdirSync(orgPath, { recursive: true });
   mkdirSync(configPath, { recursive: true });
   const savedEnv = {
-    JOJO_DIR: process.env.JOJO_DIR,
+    COO_DIR: process.env.COO_DIR,
     XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
     WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY,
     DISPLAY: process.env.DISPLAY,
   };
-  process.env.JOJO_DIR = orgPath;
+  process.env.COO_DIR = orgPath;
   process.env.XDG_CONFIG_HOME = configPath;
   process.env.WAYLAND_DISPLAY = '';
   process.env.DISPLAY = '';
   try {
     const file = join(orgPath, 'cursor.org');
     writeFileSync(file, ['你好 world', '\tTabbed', 'third line'].join('\n') + '\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(24, 80);
 
     // Welcome screen has no editing cursor: the real cursor is hidden.

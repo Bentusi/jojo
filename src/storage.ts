@@ -12,14 +12,14 @@ export function homeDir(): string {
 }
 
 export function orgDir(): string {
-  const env = process.env.JOJO_DIR;
+  const env = process.env.COO_DIR;
   if (env && env.trim()) return expandPath(env.trim());
   return join(homeDir(), 'org');
 }
 
 export function configDir(): string {
   const xdg = process.env.XDG_CONFIG_HOME;
-  return join(xdg && xdg.trim() ? xdg : join(homeDir(), '.config'), 'jojo');
+  return join(xdg && xdg.trim() ? xdg : join(homeDir(), '.config'), 'coo');
 }
 
 export function statePath(): string {
@@ -73,7 +73,7 @@ export function saveState(state: PersistentState): void {
     mkdirSync(configDir(), { recursive: true });
     writeFileSync(statePath(), JSON.stringify(state, null, 2) + '\n', 'utf8');
   } catch {
-    // non-fatal: JOJO still works without persisted recents
+    // non-fatal: Coo still works without persisted recents
   }
 }
 

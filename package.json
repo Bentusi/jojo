@@ -1,14 +1,14 @@
 {
-  "name": "jojo",
+  "name": "coo",
   "version": "1.0.0",
-  "description": "JOJO — a standalone terminal org-mode editor with Emacs/CUA keybindings, mouse support and a pixel sun conure mascot",
+  "description": "Coo — a standalone terminal org-mode editor with Emacs/CUA keybindings, mouse support and a pixel sun conure mascot",
   "type": "module",
   "bin": {
-    "jojo": "dist/jojo.js"
+    "coo": "dist/coo.js"
   },
   "files": [
-    "dist/jojo.js",
-    "dist/jojo-standalone.mjs",
+    "dist/coo.js",
+    "dist/coo-standalone.mjs",
     "README.md",
     "LICENSE"
   ],
@@ -30,7 +30,7 @@
     "terminal",
     "ink",
     "react",
-    "jojo"
+    "coo"
   ],
   "license": "MIT",
   "dependencies": {

@@ -35,7 +35,7 @@ test('completeTags replaces the last segment', () => {
 });
 
 test('completePath lists files, directories, prefixes and descends', () => {
-  const root = mkdtempSync(join(tmpdir(), 'jojo-complete-'));
+  const root = mkdtempSync(join(tmpdir(), 'coo-complete-'));
   try {
     mkdirSync(join(root, 'sub'));
     writeFileSync(join(root, 'alpha.org'), '* a');

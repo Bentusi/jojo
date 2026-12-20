@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JojoStore } from '../src/store.ts';
+import { CooStore } from '../src/store.ts';
 import type { InkKey } from '../src/input/keys.ts';
 import { buildView } from '../src/ui/view.ts';
 import { dispatchMouse } from '../src/ui/mouse.ts';
@@ -28,21 +28,21 @@ const baseKey = (over: Partial<InkKey> = {}): InkKey => ({
   ...over,
 });
 
-function press(store: JojoStore, input: string, over: Partial<InkKey> = {}) {
+function press(store: CooStore, input: string, over: Partial<InkKey> = {}) {
   store.handleKey(input, baseKey(over));
 }
 
-function typeText(store: JojoStore, text: string) {
+function typeText(store: CooStore, text: string) {
   for (const ch of Array.from(text)) press(store, ch);
 }
 
-function overlayKind(store: JojoStore): string | undefined {
+function overlayKind(store: CooStore): string | undefined {
   const o = store.overlay as { kind?: string } | null;
   return o?.kind;
 }
 
 const savedEnv = {
-  JOJO_DIR: process.env.JOJO_DIR,
+  COO_DIR: process.env.COO_DIR,
   XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
   WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY,
   DISPLAY: process.env.DISPLAY,
@@ -52,12 +52,12 @@ let orgPath = '';
 let configPath = '';
 
 function setupEnv() {
-  const root = mkdtempSync(join(tmpdir(), 'jojo-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'coo-test-'));
   orgPath = join(root, 'org');
   configPath = join(root, 'config');
   mkdirSync(orgPath, { recursive: true });
   mkdirSync(configPath, { recursive: true });
-  process.env.JOJO_DIR = orgPath;
+  process.env.COO_DIR = orgPath;
   process.env.XDG_CONFIG_HOME = configPath;
   // keep clipboard operations deterministic and offline
   process.env.WAYLAND_DISPLAY = '';
@@ -77,7 +77,7 @@ test('store editing, Emacs chords, prompts and save', () => {
   try {
     const file = join(orgPath, 'notes.org');
     writeFileSync(file, '* TODO Task :a:\nbody line\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     assert.equal(store.mode, 'welcome');
     press(store, 'x');
@@ -125,7 +125,7 @@ test('store editing, Emacs chords, prompts and save', () => {
     assert.match(disk, /\* NEXT \[#A\] Task :work:urgent:/);
     assert.equal(store.doc!.modified, false);
     // recents persisted
-    const state = JSON.parse(readFileSync(join(configPath, 'jojo', 'state.json'), 'utf8'));
+    const state = JSON.parse(readFileSync(join(configPath, 'coo', 'state.json'), 'utf8'));
     assert.ok(state.recentFiles.includes(file));
 
     // Undo/redo
@@ -147,7 +147,7 @@ test('CUA selection, copy, paste and cut', () => {
   try {
     const file = join(orgPath, 'cua.org');
     writeFileSync(file, 'alpha beta\nsecond\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(file);
@@ -201,12 +201,12 @@ test('folding, cyclic TODO preserves fold, table recalc, clocking and code block
         '#+TBLFM: $4=$2*$3',
         '* Code',
         '#+BEGIN_SRC sh',
-        'echo hi-jojo',
+        'echo hi-coo',
         '#+END_SRC',
       ].join('\n') + '\n',
       'utf8',
     );
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(file);
@@ -252,20 +252,20 @@ test('folding, cyclic TODO preserves fold, table recalc, clocking and code block
     assert.match(store.doc!.lines[1], /^CLOCK: .*--.*=>\s+\d+:\d{2}$/);
 
     // Code block execution
-    const codeLine = store.doc!.lines.findIndex((l) => l === 'echo hi-jojo');
+    const codeLine = store.doc!.lines.findIndex((l) => l === 'echo hi-coo');
     store.placeCursor(codeLine, 2);
     await store.executeBlockAtCursor();
     assert.equal(overlayKind(store), 'output');
     const resIdx = store.doc!.lines.indexOf('#+RESULTS:');
     assert.ok(resIdx > codeLine);
-    assert.equal(store.doc!.lines[resIdx + 1], ': hi-jojo');
+    assert.equal(store.doc!.lines[resIdx + 1], ': hi-coo');
     press(store, '', { escape: true });
     assert.equal(store.overlay, null);
 
     // Save and verify results persisted
     press(store, 'x', { ctrl: true });
     press(store, 's', { ctrl: true });
-    assert.match(readFileSync(file, 'utf8'), /#\+RESULTS:\n: hi-jojo/);
+    assert.match(readFileSync(file, 'utf8'), /#\+RESULTS:\n: hi-coo/);
   } finally {
     restoreEnv();
   }
@@ -280,7 +280,7 @@ test('agenda, search and mouse regions', () => {
       ['* TODO Alpha', '** Child text', '* TODO Beta', 'DEADLINE: <2020-01-01 Wed>'].join('\n') + '\n',
       'utf8',
     );
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(file);
@@ -354,7 +354,7 @@ test('agenda, search and mouse regions', () => {
 test('new note and file picker data', () => {
   setupEnv();
   try {
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.createNewNote();
@@ -382,14 +382,14 @@ test('minibuffer path completion: live suggestions, Tab, Enter and mouse click',
     mkdirSync(join(orgPath, 'sub'));
     const inner = join(orgPath, 'sub', 'inner.org');
     writeFileSync(inner, '* Inner\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
 
     // Open prompt: live completions computed for the default directory
     store.findFilePrompt();
     assert.equal(overlayKind(store), 'minibuffer');
-    let o = store.overlay as Extract<NonNullable<JojoStore['overlay']>, { kind: 'minibuffer' }>;
+    let o = store.overlay as Extract<NonNullable<CooStore['overlay']>, { kind: 'minibuffer' }>;
     assert.ok((o.completions ?? []).some((c) => c.endsWith('smoke.org')));
     // Typing replaces the default and recomputes suggestions
     typeText(store, 'sm');
@@ -440,7 +440,7 @@ test('completion in priority, tags, date prompts and M-x / file picker', () => {
   try {
     const file = join(orgPath, 'comp.org');
     writeFileSync(file, '* TODO Comp :work:\n* TODO Other :home:\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(file);
@@ -449,7 +449,7 @@ test('completion in priority, tags, date prompts and M-x / file picker', () => {
     store.placeCursor(0, 0);
     press(store, 'c', { ctrl: true });
     press(store, 'p');
-    let o = store.overlay as Extract<NonNullable<JojoStore['overlay']>, { kind: 'minibuffer' }>;
+    let o = store.overlay as Extract<NonNullable<CooStore['overlay']>, { kind: 'minibuffer' }>;
     assert.deepEqual(o.completions, ['A', 'B', 'C']);
     press(store, '', { tab: true });
     assert.equal((store.overlay as typeof o).value, 'A');
@@ -493,7 +493,7 @@ test('completion in priority, tags, date prompts and M-x / file picker', () => {
     typeText(store, 'org-ag');
     press(store, '', { tab: true });
     assert.equal(
-      (store.overlay as Extract<NonNullable<JojoStore['overlay']>, { kind: 'palette' }>).query,
+      (store.overlay as Extract<NonNullable<CooStore['overlay']>, { kind: 'palette' }>).query,
       'org-agenda',
     );
     press(store, '', { escape: true });
@@ -514,25 +514,25 @@ test('lowercase #+begin_src block executes and updates #+results', async () => {
   setupEnv();
   try {
     const file = join(orgPath, 'lower.org');
-    writeFileSync(file, ['* Code', '#+begin_src sh', 'echo lower-jojo', '#+end_src'].join('\n') + '\n', 'utf8');
-    const store = new JojoStore();
+    writeFileSync(file, ['* Code', '#+begin_src sh', 'echo lower-coo', '#+end_src'].join('\n') + '\n', 'utf8');
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(file);
     store.placeCursor(2, 2);
     await store.executeBlockAtCursor();
     assert.equal(overlayKind(store), 'output');
-    assert.deepEqual(store.doc!.lines.slice(4, 6), ['#+RESULTS:', ': lower-jojo']);
+    assert.deepEqual(store.doc!.lines.slice(4, 6), ['#+RESULTS:', ': lower-coo']);
     press(store, '', { escape: true });
     // second run with lowercase existing results keeps lowercase directive spelling
     store.doc!.lines[4] = '#+results:';
     store.placeCursor(2, 0);
     await store.executeBlockAtCursor();
     assert.equal(store.doc!.lines[4], '#+results:');
-    assert.equal(store.doc!.lines[5], ': lower-jojo');
+    assert.equal(store.doc!.lines[5], ': lower-coo');
     press(store, '', { escape: true });
     store.save();
-    assert.match(readFileSync(file, 'utf8'), /#\+results:\n: lower-jojo/);
+    assert.match(readFileSync(file, 'utf8'), /#\+results:\n: lower-coo/);
   } finally {
     restoreEnv();
   }
@@ -545,7 +545,7 @@ test('C-x o switches buffers and C-x k closes them', () => {
     const b = join(orgPath, 'b.org');
     writeFileSync(a, '* Buffer A\nline A\n', 'utf8');
     writeFileSync(b, '* Buffer B\nline B\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(a);
@@ -618,7 +618,7 @@ test('quit asks about every modified buffer', () => {
     const b = join(orgPath, 'qb.org');
     writeFileSync(a, '* A\n', 'utf8');
     writeFileSync(b, '* B\n', 'utf8');
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     let exits = 0;
     store.setExitHandler(() => {
@@ -649,14 +649,14 @@ test('startup stays on welcome screen with recent files focused and navigable', 
     const b = join(orgPath, 'second.org');
     writeFileSync(a, '* First\n', 'utf8');
     writeFileSync(b, '* Second\n', 'utf8');
-    const seed = new JojoStore();
+    const seed = new CooStore();
     seed.setViewport(30, 100);
     seed.loadFile(a);
     seed.loadFile(b);
     seed.save();
     const expectedOrder = [b, a];
 
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     assert.equal(store.mode, 'welcome');
     assert.equal(store.doc, null);
@@ -700,7 +700,7 @@ test('startup stays on welcome screen with recent files focused and navigable', 
     assert.equal(store.doc!.path, expectedOrder[1]);
 
     // Explicit 1-9 selection still works too.
-    const store2 = new JojoStore();
+    const store2 = new CooStore();
     store2.setViewport(30, 100);
     press(store2, '1');
     assert.equal(store2.mode, 'editor');
@@ -715,12 +715,12 @@ test('C-x C-f works from welcome screen to create a new file buffer', () => {
   try {
     const recent = join(orgPath, 'existing.org');
     writeFileSync(recent, '* Existing\n', 'utf8');
-    const seed = new JojoStore();
+    const seed = new CooStore();
     seed.setViewport(30, 100);
     seed.loadFile(recent);
     seed.save();
 
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     assert.equal(store.mode, 'welcome');
     assert.ok(store.recents.includes(recent));
@@ -762,7 +762,7 @@ test('opened files start with all outline headings folded', () => {
       ['* One', 'content1', '** Two', 'content2', '*** Three', 'content3', '* Four', 'content4'].join('\n') + '\n',
       'utf8',
     );
-    const store = new JojoStore();
+    const store = new CooStore();
     store.setViewport(30, 100);
     press(store, 'x');
     store.loadFile(file);

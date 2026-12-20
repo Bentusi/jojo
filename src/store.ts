@@ -155,13 +155,13 @@ export interface StoreOptions {
   initialFile?: string;
 }
 
-export interface JojoStore {
+export interface CooStore {
   setExitHandler(fn: () => void): void;
 }
 
 const HISTORY_LIMIT = 200;
 
-export class JojoStore {
+export class CooStore {
   version = 0;
   private listeners = new Set<() => void>();
   private emitScheduled = false;
@@ -2672,7 +2672,7 @@ export class JojoStore {
       },
       {
         id: 'help',
-        name: 'jojo-help',
+        name: 'coo-help',
         keys: 'C-h',
         description: 'Show keybindings and help',
         run: () => this.openHelp(),
@@ -2681,7 +2681,7 @@ export class JojoStore {
         id: 'quit',
         name: 'save-buffers-kill-terminal',
         keys: 'C-x C-c',
-        description: 'Quit JOJO',
+        description: 'Quit Coo',
         run: () => this.requestQuit(),
       },
     ];

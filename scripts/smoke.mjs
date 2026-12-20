@@ -6,17 +6,17 @@ import { join, resolve } from 'node:path';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const root = resolve(process.cwd());
-const distJs = join(root, 'dist', 'jojo.js');
-const nativeBin = join(root, 'dist', 'jojo');
-const useNative = process.env.JOJO_SMOKE_JS ? false : existsSync(nativeBin);
+const distJs = join(root, 'dist', 'coo.js');
+const nativeBin = join(root, 'dist', 'coo');
+const useNative = process.env.COO_SMOKE_JS ? false : existsSync(nativeBin);
 const dist = useNative ? nativeBin : distJs;
 if (!existsSync(dist)) {
-  console.error('dist/jojo or dist/jojo.js not found. Run `npm run build:all` first.');
+  console.error('dist/coo or dist/coo.js not found. Run `npm run build:all` first.');
   process.exit(1);
 }
 const invoke = useNative ? JSON.stringify(dist) : `node ${JSON.stringify(dist)}`;
-const socket = `jojo-smoke-${process.pid}`;
-const tmp = mkdtempSync(join(tmpdir(), 'jojo-smoke-'));
+const socket = `coo-smoke-${process.pid}`;
+const tmp = mkdtempSync(join(tmpdir(), 'coo-smoke-'));
 const orgDir = join(tmp, 'org');
 const cfgDir = join(tmp, 'config');
 mkdirSync(orgDir, { recursive: true });
@@ -72,14 +72,14 @@ const clickTab = (label, button) => {
 
 let ok = false;
 try {
-  const env = `JOJO_DIR=${JSON.stringify(orgDir)} XDG_CONFIG_HOME=${JSON.stringify(cfgDir)}`;
-  const cmd = `cd ${JSON.stringify(root)}; env ${env} ${invoke} ${JSON.stringify(file)}; set s $status; echo JOJO_EXIT:$s; sleep 5`;
+  const env = `COO_DIR=${JSON.stringify(orgDir)} XDG_CONFIG_HOME=${JSON.stringify(cfgDir)}`;
+  const cmd = `cd ${JSON.stringify(root)}; env ${env} ${invoke} ${JSON.stringify(file)}; set s $status; echo COO_EXIT:$s; sleep 5`;
   tmux('new-session', '-d', '-s', 'smoke', '-x', '100', '-y', '30');
   await sleep(250);
   tmux('send-keys', '-t', 'smoke', '-l', cmd);
   tmux('send-keys', '-t', 'smoke', 'Enter');
 
-  let screen = await waitFor('J O J O');
+  let screen = await waitFor('C O O');
   if (!screen.includes('最近文件')) throw new Error('welcome screen missing recents');
   if (!screen.includes('▀')) throw new Error('welcome screen missing pixel logo');
 
@@ -166,10 +166,10 @@ try {
 
   // Quit cleanly
   send('C-x', 'C-c');
-  await waitFor('JOJO_EXIT:0', 6000);
+  await waitFor('COO_EXIT:0', 6000);
   ok = true;
   console.log(
-    `SMOKE PASS (${useNative ? 'native dist/jojo' : 'node dist/jojo.js'}): welcome, editor, C-c C-t, mouse fold click, save, tab bar click/keys/middle-click close, table recalc, autocomplete, quit`,
+    `SMOKE PASS (${useNative ? 'native dist/coo' : 'node dist/coo.js'}): welcome, editor, C-c C-t, mouse fold click, save, tab bar click/keys/middle-click close, table recalc, autocomplete, quit`,
   );
 } finally {
   try {

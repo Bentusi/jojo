@@ -3,16 +3,16 @@ NODE  ?= node
 NPM   ?= npm
 FILE  ?=
 
-# 最低 Node 版本：dist/jojo.js 与 dist/jojo-standalone.mjs 需要 20；
+# 最低 Node 版本：dist/coo.js 与 dist/coo-standalone.mjs 需要 20；
 # SEA 原生二进制（node --build-sea）需要 25.5。
 MIN_NODE     ?= 20
 MIN_NODE_SEA ?= 25.5
 
 # 依赖安装戳放在 node_modules 内部：make distclean 或手工删除 node_modules 后
 # 戳文件随之消失，下一个构建目标会自动重装。
-DEPS_STAMP   := node_modules/.jojo-deps.stamp
+DEPS_STAMP   := node_modules/.coo-deps.stamp
 LOCKFILE     := $(wildcard package-lock.json)
-# dist/jojo.js 用 esbuild 的 packages:"external"，运行时依赖仍需 node_modules。
+# dist/coo.js 用 esbuild 的 packages:"external"，运行时依赖仍需 node_modules。
 REQUIRED_PACKAGES := esbuild tsx typescript ink react react-reconciler string-width
 
 # 用户级安装目录：make install 把原生二进制复制到这里，使其可直接在终端执行。
@@ -23,20 +23,20 @@ BINDIR ?= $(HOME)/.local/bin
 
 help:
 	@printf '%s\n' \
-	  'JOJO — Makefile 目标:' \
-	  '  make install       装依赖 + 构建原生二进制 + 复制到 $(BINDIR)/jojo（终端可直接跑 jojo）' \
+	  'Coo — Makefile 目标:' \
+	  '  make install       装依赖 + 构建原生二进制 + 复制到 $(BINDIR)/coo（终端可直接跑 coo）' \
 	  '  make deps          只安装依赖（含 devDependencies）并校验 esbuild 可用' \
 	  '  make deps-check    打印依赖与环境状态（不安装）' \
-	  '  make build         构建 dist/jojo.js（依赖缺失时自动先安装）' \
-	  '  make binary        构建 dist/jojo 原生可执行文件、单文件 JS 与 release 压缩包' \
+	  '  make build         构建 dist/coo.js（依赖缺失时自动先安装）' \
+	  '  make binary        构建 dist/coo 原生可执行文件、单文件 JS 与 release 压缩包' \
 	  '  make all           等价于 make build binary' \
 	  '  make typecheck     TypeScript 类型检查' \
 	  '  make test          运行单元/交互测试' \
 	  '  make check         typecheck + test' \
 	  '  make smoke         tmux 端到端冒烟测试（原生二进制）' \
-	  '  make run           运行 dist/jojo.js（可用 FILE=xxx.org）' \
+	  '  make run           运行 dist/coo.js（可用 FILE=xxx.org）' \
 	  '  make run-binary    构建并运行原生可执行文件' \
-	  '  make link          把 dist/jojo.js 软链到 $(BINDIR)/jojo（开发用：改动即时生效，但依赖本仓库与 node_modules）' \
+	  '  make link          把 dist/coo.js 软链到 $(BINDIR)/coo（开发用：改动即时生效，但依赖本仓库与 node_modules）' \
 	  '  make clean         清理构建产物 dist/ release/ 与临时文件' \
 	  '  make distclean     清理构建产物并删除 node_modules' \
 	  '  make version       打印当前版本' \
@@ -64,11 +64,11 @@ deps:
 # 用户级安装：装依赖 → 构建 SEA 原生二进制 → 复制到 PATH → 验证。
 install: deps binary
 	@mkdir -p "$(BINDIR)" || { echo "ERROR: 无法创建 $(BINDIR)"; exit 1; }
-	@install -m 755 dist/jojo "$(BINDIR)/jojo" || { echo "ERROR: 复制到 $(BINDIR)/jojo 失败（权限不足？换用 BINDIR=... 或 sudo/pkexec）"; exit 1; }
-	@ver=$$("$(BINDIR)/jojo" --version 2>&1) || { echo "ERROR: 安装后的 jojo 无法执行：$$ver"; exit 1; }; \
-	echo "installed=$(BINDIR)/jojo ($$ver)"
+	@install -m 755 dist/coo "$(BINDIR)/coo" || { echo "ERROR: 复制到 $(BINDIR)/coo 失败（权限不足？换用 BINDIR=... 或 sudo/pkexec）"; exit 1; }
+	@ver=$$("$(BINDIR)/coo" --version 2>&1) || { echo "ERROR: 安装后的 coo 无法执行：$$ver"; exit 1; }; \
+	echo "installed=$(BINDIR)/coo ($$ver)"
 	@case ":$$PATH:" in *":$(BINDIR):"*) \
-		echo "path=ok — $(BINDIR) 已在 PATH 中，终端里直接执行 jojo 即可" ;; \
+		echo "path=ok — $(BINDIR) 已在 PATH 中，终端里直接执行 coo 即可" ;; \
 	* ) echo "WARN: $(BINDIR) 不在当前 PATH 中 — 请先加入（bash: export PATH=\"$(BINDIR):\$$PATH\"；fish: fish_add_path $(BINDIR)）" ;; esac
 
 $(DEPS_STAMP): package.json $(LOCKFILE)
@@ -88,12 +88,12 @@ deps-check:
 	@if [ -f "$(DEPS_STAMP)" ]; then echo "deps=ready — 校验 $(REQUIRED_PACKAGES) 与 esbuild 原生二进制"; $(call verify_deps) && echo "deps=ok"; else echo "deps=missing — 运行 make deps（make install/build/binary/test 也会自动安装）"; fi
 
 build: $(DEPS_STAMP)
-	@$(call check_node,$(MIN_NODE),构建 dist/jojo.js 需要 node 运行 esbuild)
+	@$(call check_node,$(MIN_NODE),构建 dist/coo.js 需要 node 运行 esbuild)
 	$(NPM) run build
 
 binary: $(DEPS_STAMP)
 	@$(call check_node,$(MIN_NODE),构建原生可执行文件需要 node 运行 esbuild)
-	@$(call check_node,$(MIN_NODE_SEA),SEA 无法生成 dist/jojo；可改为 make build 后用 node dist/jojo.js 运行，或直接执行 node scripts/build-binary.mjs 取得 dist/jojo-standalone.mjs（该脚本在 SEA 失败前已写出单文件包）)
+	@$(call check_node,$(MIN_NODE_SEA),SEA 无法生成 dist/coo；可改为 make build 后用 node dist/coo.js 运行，或直接执行 node scripts/build-binary.mjs 取得 dist/coo-standalone.mjs（该脚本在 SEA 失败前已写出单文件包）)
 	$(NPM) run build:binary
 
 all: build binary
@@ -113,16 +113,16 @@ smoke: all
 	$(NPM) run smoke
 
 run: build
-	$(NODE) dist/jojo.js $(FILE)
+	$(NODE) dist/coo.js $(FILE)
 
 run-binary: binary
-	./dist/jojo $(FILE)
+	./dist/coo $(FILE)
 
 link: build
 	@mkdir -p "$(HOME)/.local/bin"
-	@ln -sfn "$(CURDIR)/dist/jojo.js" "$(HOME)/.local/bin/jojo"
-	@echo "已链接: $(HOME)/.local/bin/jojo -> $(CURDIR)/dist/jojo.js"
-	@echo "确保 $(HOME)/.local/bin 在你的 PATH 中，然后即可直接运行 jojo"
+	@ln -sfn "$(CURDIR)/dist/coo.js" "$(HOME)/.local/bin/coo"
+	@echo "已链接: $(HOME)/.local/bin/coo -> $(CURDIR)/dist/coo.js"
+	@echo "确保 $(HOME)/.local/bin 在你的 PATH 中，然后即可直接运行 coo"
 
 version:
 	@$(NODE) -e "console.log(JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version)"

@@ -1,4 +1,4 @@
-import type { JojoStore, PaletteCommand, Overlay } from '../store.ts';
+import type { CooStore, PaletteCommand, Overlay } from '../store.ts';
 import {
   parseHeading,
   parseCheckbox,
@@ -30,7 +30,7 @@ import {
 } from './spans.ts';
 import { computeCodeMap, styleEditorLine, screenXOfCodepoint } from './lineStyle.ts';
 
-export function buildView(store: JojoStore, cols: number, rows: number, tick: number): View {
+export function buildView(store: CooStore, cols: number, rows: number, tick: number): View {
   cols = Math.max(10, cols);
   rows = Math.max(5, rows);
   const view: View = {
@@ -80,7 +80,7 @@ function setViewCursor(view: View, x: number, y: number, cols: number, rows: num
   };
 }
 
-function hovered(store: JojoStore, x: number, y: number, w: number, h = 1): boolean {
+function hovered(store: CooStore, x: number, y: number, w: number, h = 1): boolean {
   if (!store.hover) return false;
   return store.hover.y >= y && store.hover.y < y + h && store.hover.x >= x && store.hover.x < x + w;
 }
@@ -107,7 +107,7 @@ function logoLineSpans(pairRow: { top: string; bottom: string }[]): Span[] {
   return mergeSpans(spans);
 }
 
-function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, tick: number): void {
+function buildWelcome(view: View, store: CooStore, cols: number, rows: number, tick: number): void {
   const showLogo = cols >= 36 && rows >= 24;
   const top = showLogo ? Math.floor((rows - 24) / 2) : 0;
   const margin = Math.max(2, Math.min(6, Math.floor((cols - 68) / 2)));
@@ -134,7 +134,7 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
     titleY,
     [
       { text: '◈  ', style: { color: THEME.brand, bold: true } },
-      { text: 'J O J O', style: { color: THEME.brandBright, bold: true } },
+      { text: 'C O O', style: { color: THEME.brandBright, bold: true } },
       { text: '  ◈', style: { color: THEME.brand, bold: true } },
     ],
     cols,
@@ -328,7 +328,7 @@ function selectionForLine(
 
 function buildEchoLine(
   view: View,
-  store: JojoStore,
+  store: CooStore,
   cols: number,
   rows: number,
   defaultHint: string,
@@ -407,12 +407,12 @@ function clipTabLabel(label: string, width: number): string {
  * dirty tab carries `●`, and tabs that do not fit collapse into a `+N` marker
  * (the window is scrolled so the active tab is always visible).
  */
-function buildTabBar(view: View, store: JojoStore, cols: number): void {
+function buildTabBar(view: View, store: CooStore, cols: number): void {
   const labels = store.tabLabels();
   const active = store.activeTabIndex;
   const dimmed = Boolean(store.overlay);
 
-  const brand = cols >= 44 ? ' ◈ JOJO ' : ' ◈ ';
+  const brand = cols >= 44 ? ' ◈ Coo ' : ' ◈ ';
   const spans: Span[] = [{ text: brand, style: { color: THEME.brandBright, bold: true, bg: THEME.headerBg } }];
 
   const right: Span[] = [];
@@ -528,7 +528,7 @@ function buildTabBar(view: View, store: JojoStore, cols: number): void {
   putLine(view, 0, fitSpans(spans, cols, { bg: THEME.headerBg, color: THEME.headerFg }), cols);
 }
 
-function buildEditor(view: View, store: JojoStore, cols: number, rows: number, tick: number): void {
+function buildEditor(view: View, store: CooStore, cols: number, rows: number, tick: number): void {
   const doc = store.doc;
   const echo = store.overlay && (store.overlay.kind === 'minibuffer' || store.overlay.kind === 'search');
   const modal = store.overlay && !echo;
@@ -812,12 +812,12 @@ function agendaToneColor(tone: AgendaGroup['tone']): string {
   }
 }
 
-function buildAgenda(view: View, store: JojoStore, cols: number, rows: number, tick: number): void {
+function buildAgenda(view: View, store: CooStore, cols: number, rows: number, tick: number): void {
   const bodyH = Math.max(1, rows - 3);
   // Header
   const summary = store.agendaSummary.join(' · ');
   const left: Span[] = [
-    { text: ' JOJO ', style: { color: THEME.brandBright, bold: true } },
+    { text: ' Coo ', style: { color: THEME.brandBright, bold: true } },
     { text: ' Agenda', style: { color: THEME.headerFg, bold: true } },
     { text: '  org-agenda', style: { color: THEME.muted } },
   ];
@@ -1031,7 +1031,7 @@ function modalGeo(cols: number, rows: number, width: number, height: number, y?:
 
 function drawCompletionPopup(
   view: View,
-  store: JojoStore,
+  store: CooStore,
   cols: number,
   rows: number,
   overlay: Extract<Overlay, { kind: 'minibuffer' }>,
@@ -1078,7 +1078,7 @@ function drawCompletionPopup(
   drawModal(view, cols, rows, geo, `补全 (${items.length})`, content, 'Tab 补全 · ↑↓ 选择 · Enter 确认 · Esc 取消');
 }
 
-function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: number, overlay: Overlay): void {
+function applyModalOverlay(view: View, store: CooStore, cols: number, rows: number, overlay: Overlay): void {
   view.cursor = undefined;
   if (overlay.kind === 'help') {
     const lines = HELP_LINES;
@@ -1098,14 +1098,14 @@ function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: num
             text,
             style: isHeader
               ? { color: THEME.yellow, bold: true }
-              : text.startsWith('JOJO')
+              : text.startsWith('Coo')
                 ? { color: THEME.brandBright, bold: true }
                 : { color: THEME.modalFg },
           },
         ],
       });
     }
-    drawModal(view, cols, rows, geo, 'JOJO 帮助', content, '↑↓/PgUp/PgDn 滚动 · Esc/Enter/q 关闭');
+    drawModal(view, cols, rows, geo, 'Coo 帮助', content, '↑↓/PgUp/PgDn 滚动 · Esc/Enter/q 关闭');
     view.regions.push({
       x: geo.x,
       y: geo.y + geo.height - 1,
@@ -1307,7 +1307,7 @@ function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: num
     for (const ml of msgLines) rowsContent.push({ spans: [{ text: '  ' + ml, style: { color: THEME.modalFg } }] });
     rowsContent.push({ spans: [{ text: '' }] });
     rowsContent.push({ spans });
-    drawModal(view, cols, rows, geo, 'JOJO 确认', rowsContent, '←→ 选择 · Enter 确认 · y/n/c · Esc 取消');
+    drawModal(view, cols, rows, geo, 'Coo 确认', rowsContent, '←→ 选择 · Enter 确认 · y/n/c · Esc 取消');
     for (const br of btnRects) {
       const opt = buttons[br.index];
       view.regions.push({

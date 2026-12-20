@@ -101,10 +101,10 @@ test('#+ directive keywords and values are highlighted by category', () => {
   const style = (line: string) => styleEditorLine(line, opts).chars;
   const idx = (line: string, sub: string) => line.indexOf(sub);
 
-  const title = '#+TITLE: My JOJO notes';
+  const title = '#+TITLE: My Coo notes';
   let c = style(title);
   assert.deepEqual(c[idx(title, '#+TITLE:')].style, { color: THEME.brandBright, bold: true });
-  assert.equal(c[idx(title, 'My JOJO')].style.bold, true);
+  assert.equal(c[idx(title, 'My Coo')].style.bold, true);
 
   const todo = '#+TODO: TODO NEXT | DONE CANCELLED';
   c = style(todo);

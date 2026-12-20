@@ -19,13 +19,13 @@ test('shell, node and python blocks execute', async () => {
   assert.equal(node.ok, true);
   assert.equal(node.output, '42');
 
-  const py = await executeCodeBlock('python3', 'print("jojo".upper())', tmpdir());
+  const py = await executeCodeBlock('python3', 'print("coo".upper())', tmpdir());
   if (py.error && /ENOENT/.test(py.error)) {
     // python3 is optional in some environments
     assert.ok(true);
   } else {
     assert.equal(py.ok, true);
-    assert.equal(py.output, 'JOJO');
+    assert.equal(py.output, 'COO');
   }
 });
 

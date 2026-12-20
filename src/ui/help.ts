@@ -1,10 +1,10 @@
 export const HELP_LINES: string[] = [
-  'JOJO — org-mode 终端编辑器',
+  'Coo — org-mode 终端编辑器',
   '',
   '文件 / File',
   '  C-x C-f  打开/新建文件 (find-file)   C-x C-s  保存 (save-buffer)',
   '  C-x C-w  另存为 (write-file)         C-x C-n  新建文件',
-  '  C-x C-d  浏览 ~/org 文件              C-x C-c  退出 JOJO',
+  '  C-x C-d  浏览 ~/org 文件              C-x C-c  退出 Coo',
   '  C-x o    切换缓冲 (other-buffer)      C-x k    关闭当前文件/缓冲 (kill-buffer)',
   '  C-x ←/→  上一个/下一个标签            M-1…M-9  跳到顶部标签栏的第 N 个文件',
   '  M-x switch-to-buffer  按名称挑选已打开的标签',

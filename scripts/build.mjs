@@ -8,9 +8,9 @@ await build({
   format: 'esm',
   target: 'node20',
   packages: 'external',
-  outfile: 'dist/jojo.js',
+  outfile: 'dist/coo.js',
   banner: { js: '#!/usr/bin/env node' },
   logLevel: 'info',
 });
 
-chmodSync('dist/jojo.js', 0o755);
+chmodSync('dist/coo.js', 0o755);
