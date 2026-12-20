@@ -95,13 +95,7 @@ test('table formulas respect header rows and support ranges', () => {
 });
 
 test('TBLFM arithmetic and field refs', () => {
-  const table = [
-    '| x | y | z |',
-    '|---+---+---|',
-    '| 2 | 3 |   |',
-    '| 4 | 5 |   |',
-    '#+TBLFM: $3=$1*$2+(@2$1)',
-  ];
+  const table = ['| x | y | z |', '|---+---+---|', '| 2 | 3 |   |', '| 4 | 5 |   |', '#+TBLFM: $3=$1*$2+(@2$1)'];
   const res = recalcTableAt(table, 2)!;
   assert.equal(parseTableRow(res.lines[2]).cells[2], '8');
   assert.equal(parseTableRow(res.lines[3]).cells[2], '22');

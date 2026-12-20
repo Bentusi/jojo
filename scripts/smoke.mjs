@@ -24,7 +24,16 @@ mkdirSync(cfgDir, { recursive: true });
 const file = join(orgDir, 'smoke.org');
 writeFileSync(
   file,
-  ['* TODO Smoke task', '** Child heading', 'body line', '* Table', '| a | b |', '|---+---|', '| 1 | 2 |', '#+TBLFM: $2=$1*10'].join('\n') + '\n',
+  [
+    '* TODO Smoke task',
+    '** Child heading',
+    'body line',
+    '* Table',
+    '| a | b |',
+    '|---+---|',
+    '| 1 | 2 |',
+    '#+TBLFM: $2=$1*10',
+  ].join('\n') + '\n',
 );
 const secondFile = join(orgDir, 'second.org');
 writeFileSync(secondFile, ['* Second file', 'hello tab bar'].join('\n') + '\n');
@@ -159,7 +168,9 @@ try {
   send('C-x', 'C-c');
   await waitFor('JOJO_EXIT:0', 6000);
   ok = true;
-  console.log(`SMOKE PASS (${useNative ? 'native dist/jojo' : 'node dist/jojo.js'}): welcome, editor, C-c C-t, mouse fold click, save, tab bar click/keys/middle-click close, table recalc, autocomplete, quit`);
+  console.log(
+    `SMOKE PASS (${useNative ? 'native dist/jojo' : 'node dist/jojo.js'}): welcome, editor, C-c C-t, mouse fold click, save, tab bar click/keys/middle-click close, table recalc, autocomplete, quit`,
+  );
 } finally {
   try {
     tmux('kill-server');

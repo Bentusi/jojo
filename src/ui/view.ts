@@ -8,13 +8,7 @@ import {
   formatHMS,
   formatHM,
 } from '../org.ts';
-import {
-  chars,
-  colFromDisplayX,
-  displayWidthBefore,
-  strWidth,
-  truncateWidth,
-} from '../text.ts';
+import { chars, colFromDisplayX, displayWidthBefore, strWidth, truncateWidth } from '../text.ts';
 import { displayPath } from '../storage.ts';
 import { formatAgendaDate, shortDayName, type AgendaEntry, type AgendaGroup } from '../agenda.ts';
 import { PARROT_WIDTH, PARROT_CELL_HEIGHT, parrotPairs, PARROT_PALETTE } from './logo.ts';
@@ -145,14 +139,7 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
     ],
     cols,
   );
-  putCentered(
-    view,
-    subtitleY,
-    [
-      { text: 'Emacs-like ORG终端编辑器', style: { color: THEME.text, bold: true } },
-    ],
-    cols,
-  );
+  putCentered(view, subtitleY, [{ text: 'Emacs-like ORG终端编辑器', style: { color: THEME.text, bold: true } }], cols);
 
   // Action buttons
   const buttons: { label: string; action: () => void }[] = [
@@ -305,18 +292,16 @@ function buildWelcome(view: View, store: JojoStore, cols: number, rows: number, 
     hint = ' ' + store.pendingKeys.join(' ') + '-  (C-g 取消)';
     hintColor = THEME.brandBright;
   } else if (store.message) {
-    hint =
-      ' ' +
-      store.message.text +
-      ' · ↑↓ 选择最近文件 · Enter 打开 · C-x C-f 新建/打开 · C-c 退出 ';
+    hint = ' ' + store.message.text + ' · ↑↓ 选择最近文件 · Enter 打开 · C-x C-f 新建/打开 · C-c 退出 ';
     hintColor =
-      store.message.tone === 'error'
-        ? THEME.error
-        : store.message.tone === 'success'
-          ? THEME.success
-          : THEME.muted;
+      store.message.tone === 'error' ? THEME.error : store.message.tone === 'success' ? THEME.success : THEME.muted;
   }
-  putLine(view, rows - 1, barLine([{ text: hint, style: { color: hintColor } }], [], cols, '#221b14', THEME.muted), cols);
+  putLine(
+    view,
+    rows - 1,
+    barLine([{ text: hint, style: { color: hintColor } }], [], cols, '#221b14', THEME.muted),
+    cols,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -386,11 +371,7 @@ function buildEchoLine(
     spans.push({ text: `${spinner} ${store.busy}`, style: { color: THEME.yellow, bold: true } });
   } else if (store.message) {
     const color =
-      store.message.tone === 'error'
-        ? THEME.error
-        : store.message.tone === 'success'
-          ? THEME.success
-          : THEME.muted;
+      store.message.tone === 'error' ? THEME.error : store.message.tone === 'success' ? THEME.success : THEME.muted;
     spans.push({ text: ' ' + store.message.text, style: { color } });
   } else {
     spans.push({ text: ' ' + defaultHint, style: { color: THEME.dim } });
@@ -432,9 +413,7 @@ function buildTabBar(view: View, store: JojoStore, cols: number): void {
   const dimmed = Boolean(store.overlay);
 
   const brand = cols >= 44 ? ' ◈ JOJO ' : ' ◈ ';
-  const spans: Span[] = [
-    { text: brand, style: { color: THEME.brandBright, bold: true, bg: THEME.headerBg } },
-  ];
+  const spans: Span[] = [{ text: brand, style: { color: THEME.brandBright, bold: true, bg: THEME.headerBg } }];
 
   const right: Span[] = [];
   if (store.activeClock) {
@@ -555,8 +534,20 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
   const modal = store.overlay && !echo;
   if (!doc) {
     buildTabBar(view, store, cols);
-    putCentered(view, Math.floor(rows / 2), [{ text: '没有打开的文件 — 按 C-x C-f 打开或 C-x C-n 新建', style: { color: THEME.muted } }], cols);
-    buildEchoLine(view, store, cols, rows, 'C-x C-f open · C-x C-n new · C-x o switch · C-x k close · C-x C-c quit', tick);
+    putCentered(
+      view,
+      Math.floor(rows / 2),
+      [{ text: '没有打开的文件 — 按 C-x C-f 打开或 C-x C-n 新建', style: { color: THEME.muted } }],
+      cols,
+    );
+    buildEchoLine(
+      view,
+      store,
+      cols,
+      rows,
+      'C-x C-f open · C-x C-n new · C-x o switch · C-x k close · C-x C-c quit',
+      tick,
+    );
     return;
   }
   const keywords = store.todoCfg.keywords;
@@ -578,7 +569,15 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
     const y = 1 + k;
     const visIdx = store.scrollTop + k;
     if (visIdx >= vis.length) {
-      putLine(view, y, [{ text: ' '.repeat(gutterW), style: {} }, { text: '~', style: { color: THEME.dim } }], cols);
+      putLine(
+        view,
+        y,
+        [
+          { text: ' '.repeat(gutterW), style: {} },
+          { text: '~', style: { color: THEME.dim } },
+        ],
+        cols,
+      );
       continue;
     }
     const lineIdx = vis[visIdx];
@@ -590,11 +589,7 @@ function buildEditor(view: View, store: JojoStore, cols: number, rows: number, t
     // Gutter: absolute line number + fold indicator
     let gutter: Span[];
     const foldHover =
-      !modal &&
-      store.hover !== null &&
-      store.hover.y === y &&
-      store.hover.x >= foldX &&
-      store.hover.x < foldX + 2;
+      !modal && store.hover !== null && store.hover.y === y && store.hover.x >= foldX && store.hover.x < foldX + 2;
     if (showNums) {
       const numText = String(lineIdx + 1).padStart(numW, ' ');
       const isCur = doc.cursor.line === lineIdx;
@@ -847,7 +842,10 @@ function buildAgenda(view: View, store: JojoStore, cols: number, rows: number, t
       1,
       [
         { text: '  ', style: {} },
-        { text: '没有找到日程条目。在 ~/org 下的 .org 文件中添加 TODO、SCHEDULED 或 DEADLINE 标题后再试。', style: { color: THEME.muted } },
+        {
+          text: '没有找到日程条目。在 ~/org 下的 .org 文件中添加 TODO、SCHEDULED 或 DEADLINE 标题后再试。',
+          style: { color: THEME.muted },
+        },
       ],
       cols,
     );
@@ -879,7 +877,8 @@ function buildAgenda(view: View, store: JojoStore, cols: number, rows: number, t
       }
       const e = r.entry!;
       const selected = r.index === store.agendaSelected;
-      const isHover = !store.overlay && store.hover && store.hover.y === y && store.hover.x >= 0 && store.hover.x < cols;
+      const isHover =
+        !store.overlay && store.hover && store.hover.y === y && store.hover.x >= 0 && store.hover.x < cols;
       const toneColor = e.overdue ? THEME.red : e.isToday ? THEME.yellow : e.date ? THEME.blue : THEME.muted;
       const sym = e.kind === 'DEADLINE' ? '⚑' : e.kind === 'SCHEDULED' ? '◷' : '○';
       const dateText = formatAgendaDate(e).padEnd(5, ' ');
@@ -896,7 +895,11 @@ function buildAgenda(view: View, store: JojoStore, cols: number, rows: number, t
       base.push({ text: e.title, style: { bold: Boolean(e.priority) || selected } });
       if (e.tags.length) base.push({ text: ' :' + e.tags.join(':') + ':', style: { color: THEME.purple } });
       base.push({ text: '  ' + displayPath(e.file), style: { color: THEME.dim } });
-      let spans = fitSpans(base, cols, selected ? { bg: THEME.selectedBg } : isHover ? { bg: THEME.hoverBg } : undefined);
+      let spans = fitSpans(
+        base,
+        cols,
+        selected ? { bg: THEME.selectedBg } : isHover ? { bg: THEME.hoverBg } : undefined,
+      );
       if (selected) spans = restyleSpans(spans, { bg: THEME.selectedBg, color: THEME.selectedFg });
       else if (isHover) spans = restyleSpans(spans, { bg: THEME.hoverBg });
       putLine(view, y, spans, cols);
@@ -920,7 +923,10 @@ function buildAgenda(view: View, store: JojoStore, cols: number, rows: number, t
 
   // Status bar
   const leftStatus: Span[] = [
-    { text: ` ${store.agendaEntries.length} items  ·  ↑↓/jk move · Enter jump · c clock report · r refresh · q back`, style: { color: THEME.statusFg } },
+    {
+      text: ` ${store.agendaEntries.length} items  ·  ↑↓/jk move · Enter jump · c clock report · r refresh · q back`,
+      style: { color: THEME.statusFg },
+    },
   ];
   const rightStatus: Span[] = [{ text: 'CUA · Agenda ', style: { color: THEME.muted } }];
   putLine(view, rows - 2, barLine(leftStatus, rightStatus, cols, THEME.statusBg, THEME.statusFg), cols);
@@ -964,7 +970,12 @@ function drawModal(
     y,
     [
       { text: ' '.repeat(x) },
-      { text: fitSpans([{ text: topLine, style: { color: THEME.border, bold: true, bg: THEME.modalBg } }], width)[0]?.text ?? topLine, style: { color: THEME.border, bold: true, bg: THEME.modalBg } },
+      {
+        text:
+          fitSpans([{ text: topLine, style: { color: THEME.border, bold: true, bg: THEME.modalBg } }], width)[0]
+            ?.text ?? topLine,
+        style: { color: THEME.border, bold: true, bg: THEME.modalBg },
+      },
     ],
     cols,
   );
@@ -974,9 +985,15 @@ function drawModal(
     if (row.selected) {
       rowSpans = restyleSpans(rowSpans, { bg: THEME.selectedBg, color: THEME.selectedFg, bold: true });
     } else if (row.hover) {
-      rowSpans = rowSpans.map((s) => ({ text: s.text, style: { bg: THEME.hoverBg, color: THEME.modalFg, ...s.style } }));
+      rowSpans = rowSpans.map((s) => ({
+        text: s.text,
+        style: { bg: THEME.hoverBg, color: THEME.modalFg, ...s.style },
+      }));
     } else {
-      rowSpans = rowSpans.map((s) => ({ text: s.text, style: { bg: THEME.modalBg, color: THEME.modalFg, ...s.style } }));
+      rowSpans = rowSpans.map((s) => ({
+        text: s.text,
+        style: { bg: THEME.modalBg, color: THEME.modalFg, ...s.style },
+      }));
     }
     const fitted = fitSpans(rowSpans, innerWidth, {
       bg: row.selected ? THEME.selectedBg : row.hover ? THEME.hoverBg : THEME.modalBg,
@@ -1162,7 +1179,8 @@ function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: num
         { text: isSel ? '▸ ' : '  ', style: { color: THEME.brandBright, bold: true } },
         { text: cmd.name, style: { color: isSel ? THEME.selectedFg : THEME.modalFg, bold: true } },
       ];
-      if (cmd.keys) spans.push({ text: '  ' + cmd.keys, style: { color: isSel ? THEME.selectedFg : THEME.brandBright } });
+      if (cmd.keys)
+        spans.push({ text: '  ' + cmd.keys, style: { color: isSel ? THEME.selectedFg : THEME.brandBright } });
       spans.push({ text: '  — ' + cmd.description, style: { color: isSel ? THEME.selectedFg : THEME.muted } });
       rowsContent.push({ spans, selected: isSel, hover: !isSel && isHov });
       const cmdRef = cmd;
@@ -1215,7 +1233,10 @@ function applyModalOverlay(view: View, store: JojoStore, cols: number, rows: num
       const isHov = hovered(store, geo.innerX, y, geo.innerWidth);
       const spans: Span[] = [
         { text: isSel ? '▸ ' : '  ', style: { color: THEME.brandBright, bold: true } },
-        { text: truncateWidth(displayPath(f.path), geo.innerWidth - 4), style: { color: isSel ? THEME.selectedFg : THEME.modalFg, bold: true } },
+        {
+          text: truncateWidth(displayPath(f.path), geo.innerWidth - 4),
+          style: { color: isSel ? THEME.selectedFg : THEME.modalFg, bold: true },
+        },
       ];
       rowsContent.push({ spans, selected: isSel, hover: !isSel && isHov });
       const path = f.path;

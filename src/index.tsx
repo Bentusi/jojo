@@ -29,7 +29,15 @@ const HELP = `JOJO ${VERSION} — org-mode 终端编辑器 (Emacs/CUA 快捷键 
 
 function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  const n = parseInt(
+    h.length === 3
+      ? h
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : h,
+    16,
+  );
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
@@ -130,6 +138,6 @@ main().catch((err) => {
   } catch {
     // ignore
   }
-  process.stderr.write(`jojo fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
+  process.stderr.write(`jojo fatal: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
   process.exit(1);
 });

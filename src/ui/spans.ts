@@ -154,13 +154,7 @@ export function restyleSpans(spans: Span[], override: Style): Span[] {
 }
 
 /** Build a full-width bar line with left and right content. */
-export function barLine(
-  left: Span[],
-  right: Span[],
-  width: number,
-  bg: string,
-  fg: string,
-): Span[] {
+export function barLine(left: Span[], right: Span[], width: number, bg: string, fg: string): Span[] {
   const leftW = spansWidth(left);
   const rightW = spansWidth(right);
   if (leftW + rightW + 1 <= width) {

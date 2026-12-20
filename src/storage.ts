@@ -86,7 +86,9 @@ export function touchRecent(state: PersistentState, file: string): PersistentSta
 }
 
 export function readOrgLines(path: string): string[] {
-  const raw = readFileSync(path, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const raw = readFileSync(path, 'utf8')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n');
   const lines = raw.split('\n');
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   return lines;

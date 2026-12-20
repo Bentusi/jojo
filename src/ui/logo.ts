@@ -150,13 +150,7 @@ export function parrotFrame(tick: number): string[][] {
 }
 
 /** A tiny one-line parrot icon fallback. */
-export const MINI_PARROT = [
-  '  yy  ',
-  ' yYYy ',
-  'KWDDY ',
-  ' KYYG ',
-  '  tT  ',
-];
+export const MINI_PARROT = ['  yy  ', ' yYYy ', 'KWDDY ', ' KYYG ', '  tT  '];
 
 export interface CellPair {
   top: string;

@@ -492,7 +492,10 @@ test('completion in priority, tags, date prompts and M-x / file picker', () => {
     store.openPalette();
     typeText(store, 'org-ag');
     press(store, '', { tab: true });
-    assert.equal((store.overlay as Extract<NonNullable<JojoStore['overlay']>, { kind: 'palette' }>).query, 'org-agenda');
+    assert.equal(
+      (store.overlay as Extract<NonNullable<JojoStore['overlay']>, { kind: 'palette' }>).query,
+      'org-agenda',
+    );
     press(store, '', { escape: true });
     assert.equal(store.overlay, null);
 
@@ -511,11 +514,7 @@ test('lowercase #+begin_src block executes and updates #+results', async () => {
   setupEnv();
   try {
     const file = join(orgPath, 'lower.org');
-    writeFileSync(
-      file,
-      ['* Code', '#+begin_src sh', 'echo lower-jojo', '#+end_src'].join('\n') + '\n',
-      'utf8',
-    );
+    writeFileSync(file, ['* Code', '#+begin_src sh', 'echo lower-jojo', '#+end_src'].join('\n') + '\n', 'utf8');
     const store = new JojoStore();
     store.setViewport(30, 100);
     press(store, 'x');
@@ -768,9 +767,15 @@ test('opened files start with all outline headings folded', () => {
     press(store, 'x');
     store.loadFile(file);
 
-    assert.deepEqual([...store.doc!.folds].sort((a, b) => a - b), [0, 2, 4, 6]);
+    assert.deepEqual(
+      [...store.doc!.folds].sort((a, b) => a - b),
+      [0, 2, 4, 6],
+    );
     let view = buildView(store, 100, 30, 0);
-    let body = view.lines.slice(1, 9).map((l) => l.map((s) => s.text).join('')).join('\n');
+    let body = view.lines
+      .slice(1, 9)
+      .map((l) => l.map((s) => s.text).join(''))
+      .join('\n');
     assert.match(body, /\* One/);
     assert.match(body, /\* Four/);
     assert.doesNotMatch(body, /content1|Two|content2|Three|content3/);
@@ -783,7 +788,10 @@ test('opened files start with all outline headings folded', () => {
     assert.ok(store.doc!.folds.has(2));
     assert.ok(store.doc!.folds.has(4));
     view = buildView(store, 100, 30, 0);
-    body = view.lines.slice(1, 9).map((l) => l.map((s) => s.text).join('')).join('\n');
+    body = view.lines
+      .slice(1, 9)
+      .map((l) => l.map((s) => s.text).join(''))
+      .join('\n');
     assert.match(body, /content1/);
     assert.match(body, /\*\* Two/);
     assert.doesNotMatch(body, /content2|Three|content3/);

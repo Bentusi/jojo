@@ -18,6 +18,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
+    "lint": "biome check .",
+    "format": "biome format --write .",
     "build:binary": "node scripts/build-binary.mjs",
     "build:all": "npm run build && npm run build:binary"
   },
@@ -38,6 +40,7 @@
     "string-width": "^8.1.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "esbuild": "^0.28.2",

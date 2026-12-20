@@ -8,13 +8,7 @@ export function dispatchMouse(store: JojoStore, ev: JojoMouseEvent, cols: number
     if (store.mode === 'welcome' && !store.overlay) {
       const view = buildView(store, cols, rows, 0);
       for (const r of view.regions) {
-        if (
-          r.welcomeIndex !== undefined &&
-          ev.x >= r.x &&
-          ev.x < r.x + r.w &&
-          ev.y >= r.y &&
-          ev.y < r.y + r.h
-        ) {
+        if (r.welcomeIndex !== undefined && ev.x >= r.x && ev.x < r.x + r.w && ev.y >= r.y && ev.y < r.y + r.h) {
           store.setWelcomeSelected(r.welcomeIndex);
           break;
         }

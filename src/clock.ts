@@ -95,11 +95,7 @@ export function clockIn(
   };
 }
 
-export function clockOut(
-  lines: string[],
-  clock: ActiveClock,
-  now: Date,
-): { lines: string[]; durationMs: number } {
+export function clockOut(lines: string[], clock: ActiveClock, now: Date): { lines: string[]; durationMs: number } {
   const next = [...lines];
   const start = new Date(clock.startMs);
   const text = formatClosedClock(start, now);
@@ -191,7 +187,9 @@ export function formatClockReport(report: ClockReport): string[] {
     const pct = Math.round((r.durationMs / overall) * 100);
     const barLen = Math.round((r.durationMs / overall) * 12);
     const bar = '█'.repeat(barLen) + '░'.repeat(12 - barLen);
-    lines.push(`${'  '.repeat(Math.max(0, r.level - 1))}${r.title.padEnd(maxTitle).slice(0, maxTitle)}  ${hm.padStart(6)}  ${pct.toString().padStart(3)}%  ${bar}`);
+    lines.push(
+      `${'  '.repeat(Math.max(0, r.level - 1))}${r.title.padEnd(maxTitle).slice(0, maxTitle)}  ${hm.padStart(6)}  ${pct.toString().padStart(3)}%  ${bar}`,
+    );
   }
   lines.push('─'.repeat(Math.min(60, maxTitle + 22)));
   lines.push(`Total: ${formatHM(report.totalMs)} over ${report.intervals.length} clock line(s)`);

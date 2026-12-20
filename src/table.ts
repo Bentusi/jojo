@@ -172,7 +172,15 @@ export function tableDataRowIndices(lines: string[], start: number, end: number)
 }
 
 export function makeEmptyRow(cells: number, indent = ''): string {
-  return indent + '|' + new Array(cells).fill(' ').map(() => ' |').join('') + '|';
+  return (
+    indent +
+    '|' +
+    new Array(cells)
+      .fill(' ')
+      .map(() => ' |')
+      .join('') +
+    '|'
+  );
 }
 
 export function tableColumnCount(lines: string[], start: number, end: number): number {
@@ -184,7 +192,11 @@ export function tableColumnCount(lines: string[], start: number, end: number): n
   return max;
 }
 
-export function addTableColumn(lines: string[], line: number, atIndex: number): { lines: string[]; cursor: { line: number; col: number } } | null {
+export function addTableColumn(
+  lines: string[],
+  line: number,
+  atIndex: number,
+): { lines: string[]; cursor: { line: number; col: number } } | null {
   const range = findTableRange(lines, line);
   if (!range) return null;
   const cols = tableColumnCount(lines, range.start, range.end);
@@ -204,7 +216,11 @@ export function addTableColumn(lines: string[], line: number, atIndex: number): 
   return { lines: formatted.lines, cursor: { line: cursorLine, col } };
 }
 
-export function deleteTableColumn(lines: string[], line: number, atIndex: number): { lines: string[]; cursor: { line: number; col: number } } | null {
+export function deleteTableColumn(
+  lines: string[],
+  line: number,
+  atIndex: number,
+): { lines: string[]; cursor: { line: number; col: number } } | null {
   const range = findTableRange(lines, line);
   if (!range) return null;
   const cols = tableColumnCount(lines, range.start, range.end);
@@ -229,7 +245,11 @@ export function deleteTableColumn(lines: string[], line: number, atIndex: number
   return { lines: formatted.lines, cursor: { line: cursorLine, col } };
 }
 
-export function insertTableRow(lines: string[], line: number, where: 'above' | 'below' = 'below'): { lines: string[]; cursor: { line: number; col: number } } | null {
+export function insertTableRow(
+  lines: string[],
+  line: number,
+  where: 'above' | 'below' = 'below',
+): { lines: string[]; cursor: { line: number; col: number } } | null {
   const range = findTableRange(lines, line);
   if (!range) return null;
   const cols = tableColumnCount(lines, range.start, range.end) || 1;
@@ -245,10 +265,16 @@ export function insertTableRow(lines: string[], line: number, where: 'above' | '
   next.splice(insertAt, 0, rowText);
   const formatted = formatTableAt(next, insertAt)!;
   const cursorLine = insertAt;
-  return { lines: formatted.lines, cursor: { line: cursorLine, col: tableCellCursorStart(formatted.lines[cursorLine], 0) } };
+  return {
+    lines: formatted.lines,
+    cursor: { line: cursorLine, col: tableCellCursorStart(formatted.lines[cursorLine], 0) },
+  };
 }
 
-export function deleteTableRow(lines: string[], line: number): { lines: string[]; cursor: { line: number; col: number } } | null {
+export function deleteTableRow(
+  lines: string[],
+  line: number,
+): { lines: string[]; cursor: { line: number; col: number } } | null {
   const range = findTableRange(lines, line);
   if (!range) return null;
   const dataRows = tableDataRowIndices(lines, range.start, range.end);
@@ -264,7 +290,10 @@ export function deleteTableRow(lines: string[], line: number): { lines: string[]
   const formatted = formatTableAt(next, Math.min(delLine, next.length - 1));
   if (!formatted) return { lines: next, cursor: { line: Math.max(0, delLine - 1), col: 0 } };
   const cursorLine = Math.min(delLine, formatted.range.end - 1);
-  return { lines: formatted.lines, cursor: { line: cursorLine, col: tableCellCursorStart(formatted.lines[cursorLine], 0) } };
+  return {
+    lines: formatted.lines,
+    cursor: { line: cursorLine, col: tableCellCursorStart(formatted.lines[cursorLine], 0) },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -578,9 +607,7 @@ export function recalcTableAt(
     const parts: string[] = [];
     for (let c = 0; c < cols; c++) {
       const cell = r[c] ?? '';
-      const maxW = Math.max(
-        ...grid.rows.filter((_, j) => !grid.hlines[j]).map((rr) => strWidth(rr[c] ?? '')),
-      );
+      const maxW = Math.max(...grid.rows.filter((_, j) => !grid.hlines[j]).map((rr) => strWidth(rr[c] ?? '')));
       const pad = Math.max(0, maxW - strWidth(cell));
       const numeric = /^-?\d+(?:\.\d+)?$/.test(cell.trim());
       parts.push(numeric ? ' ' + ' '.repeat(pad) + cell + ' ' : ' ' + cell + ' '.repeat(pad) + ' ');
@@ -590,10 +617,7 @@ export function recalcTableAt(
   const next = [...lines];
   next.splice(range.start, range.end - range.start, ...newRangeLines);
   // Find the cursor within the table: cell column preserved as best as possible
-  const importCell = Math.max(
-    0,
-    tableCellIndexAt(lines[line], Array.from(lines[line]).length),
-  );
+  const importCell = Math.max(0, tableCellIndexAt(lines[line], Array.from(lines[line]).length));
   const cursorLine = Math.min(Math.max(line, range.start), range.end - 1);
   const cursorCol = tableCellCursorStart(next[cursorLine] ?? '', importCell);
   return { lines: next, range, cursorLine, cursorCol };

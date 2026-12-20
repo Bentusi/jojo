@@ -242,10 +242,20 @@ export function styleEditorLine(
     let kwColor = THEME.cyan;
     if (name === 'results') kwColor = THEME.green;
     else if (name === 'tblfm') kwColor = THEME.brandBright;
-    else if (name === 'title' || name === 'subtitle' || name === 'author' || name === 'date') kwColor = THEME.brandBright;
-    else if (name === 'todo' || name === 'seq_todo' || name === 'typ_todo' || name === 'tags' || name === 'filetags') kwColor = THEME.purple;
-    else if (name === 'name' || name === 'caption' || name === 'header' || name === 'label' || name.startsWith('attr_')) kwColor = THEME.yellow;
-    else if (name === 'options' || name === 'startup' || name === 'columns' || name === 'property' || name.startsWith('property_')) kwColor = THEME.blue;
+    else if (name === 'title' || name === 'subtitle' || name === 'author' || name === 'date')
+      kwColor = THEME.brandBright;
+    else if (name === 'todo' || name === 'seq_todo' || name === 'typ_todo' || name === 'tags' || name === 'filetags')
+      kwColor = THEME.purple;
+    else if (name === 'name' || name === 'caption' || name === 'header' || name === 'label' || name.startsWith('attr_'))
+      kwColor = THEME.yellow;
+    else if (
+      name === 'options' ||
+      name === 'startup' ||
+      name === 'columns' ||
+      name === 'property' ||
+      name.startsWith('property_')
+    )
+      kwColor = THEME.blue;
     else if (name.startsWith('begin_') || name.startsWith('end_')) kwColor = THEME.cyan;
     const kwStart = codePointIndexAt(line, lead);
     const kwEnd = codePointIndexAt(line, lead + hash.length + rawName.length + colon.length);

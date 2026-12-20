@@ -110,7 +110,10 @@ test('tab bar lists every open buffer and highlights the active one', () => {
 
     // Closing a tab removes it from the bar and keeps the active buffer.
     store.killBufferAt(1);
-    assert.deepEqual(store.buffers.map((d) => d.path), [a, c]);
+    assert.deepEqual(
+      store.buffers.map((d) => d.path),
+      [a, c],
+    );
     assert.equal(store.doc!.path, c);
     assert.doesNotMatch(lineText(store, 100, 30, 0), /beta\.org/);
   } finally {
@@ -141,7 +144,10 @@ test('clicking a tab switches buffers, middle click closes it', () => {
     tabs = tabRegions(store, 100, 30);
     dispatchMouse(store, { type: 'click', x: tabs[0]!.x + 1, y: 0, button: 1 }, 100, 30);
     assert.equal(store.buffers.length, 2);
-    assert.deepEqual(store.buffers.map((d) => d.path), [b, c]);
+    assert.deepEqual(
+      store.buffers.map((d) => d.path),
+      [b, c],
+    );
     assert.equal(store.doc!.path, b);
     assert.doesNotMatch(lineText(store, 100, 30, 0), /alpha\.org/);
   } finally {
@@ -149,7 +155,7 @@ test('clicking a tab switches buffers, middle click closes it', () => {
   }
 });
 
-test('middle click on a dirty tab asks first; Save writes, Don\'t Save discards', () => {
+test("middle click on a dirty tab asks first; Save writes, Don't Save discards", () => {
   setupEnv();
   try {
     const store = new JojoStore();

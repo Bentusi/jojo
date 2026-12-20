@@ -20,12 +20,7 @@ test('clock-in inserts CLOCK line after planning and clock-out formats duration'
   const r = clockIn(lines, 1, start, cfg);
   assert.equal(r.ok, true);
   if (r.ok) {
-    assert.deepEqual(r.lines, [
-      '* TODO Task',
-      'SCHEDULED: <2026-12-20 Sun>',
-      'CLOCK: [2026-12-17 Thu 09:00]',
-      'body',
-    ]);
+    assert.deepEqual(r.lines, ['* TODO Task', 'SCHEDULED: <2026-12-20 Sun>', 'CLOCK: [2026-12-17 Thu 09:00]', 'body']);
     assert.equal(r.clock.line, 2);
     const end = new Date(2026, 11, 17, 10, 25);
     const out = clockOut(r.lines, r.clock, end);

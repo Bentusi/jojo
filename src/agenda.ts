@@ -1,9 +1,5 @@
 import { readOrgLines, listOrgFiles } from './storage.ts';
-import {
-  parseHeading,
-  parsePlanning,
-  type TodoConfig,
-} from './org.ts';
+import { parseHeading, parsePlanning, type TodoConfig } from './org.ts';
 
 export type AgendaKind = 'SCHEDULED' | 'DEADLINE' | 'TODO';
 

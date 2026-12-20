@@ -64,20 +64,16 @@ test('#+TODO configuration is parsed', () => {
 });
 
 test('subtree folding and ancestors', () => {
-  const lines = [
-    '* A',
-    '** A1',
-    'body',
-    '** A2',
-    '* B',
-    '** B1',
-  ];
+  const lines = ['* A', '** A1', 'body', '** A2', '* B', '** B1'];
   assert.equal(subtreeEnd(lines, 0), 4);
   assert.equal(subtreeEnd(lines, 1), 3);
   assert.deepEqual(visibleLineIndices(lines, new Set([1])), [0, 1, 3, 4, 5]);
   assert.deepEqual(visibleLineIndices(lines, new Set([0])), [0, 4, 5]);
   assert.deepEqual(findAncestors(lines, 5), [5, 4]);
-  assert.deepEqual(findAncestors(lines, 2).sort((a, b) => a - b), [0, 1]);
+  assert.deepEqual(
+    findAncestors(lines, 2).sort((a, b) => a - b),
+    [0, 1],
+  );
 });
 
 test('planning, dates and date parsing', () => {
@@ -117,13 +113,7 @@ test('checkbox helpers', () => {
 });
 
 test('code blocks and results insertion', () => {
-  const lines = [
-    '* Code',
-    '#+BEGIN_SRC python3',
-    'print(1)',
-    '#+END_SRC',
-    '* Next',
-  ];
+  const lines = ['* Code', '#+BEGIN_SRC python3', 'print(1)', '#+END_SRC', '* Next'];
   const b = findCodeBlockAt(lines, 2)!;
   assert.equal(b.lang, 'python3');
   assert.equal(b.startLine, 1);
@@ -168,15 +158,7 @@ test('lowercase and mixed-case #+begin_src / #+end_src blocks', () => {
   const r = replaceResults(lines, 3, ['new']);
   assert.deepEqual(r.lines.slice(4, 6), ['#+results:', ': new']);
   // Lowercase example results block is replaced too
-  const ex = [
-    '#+begin_src sh',
-    'echo hi',
-    '#+end_src',
-    '#+results:',
-    '#+begin_example',
-    'old',
-    '#+end_example',
-  ];
+  const ex = ['#+begin_src sh', 'echo hi', '#+end_src', '#+results:', '#+begin_example', 'old', '#+end_example'];
   const r2 = replaceResults(ex, 2, ['new']);
   assert.deepEqual(r2.lines.slice(3), ['#+results:', ': new']);
 });

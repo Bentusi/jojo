@@ -149,11 +149,7 @@ export function findHeadingAtOrBefore(
 }
 
 /** Indices of enclosing ancestor headings for `line`. */
-export function findAncestors(
-  lines: string[],
-  line: number,
-  keywords: string[] = DEFAULT_TODO_KEYWORDS,
-): number[] {
+export function findAncestors(lines: string[], line: number, keywords: string[] = DEFAULT_TODO_KEYWORDS): number[] {
   const out: number[] = [];
   let bestLevel = Infinity;
   for (let i = Math.min(line, lines.length - 1); i >= 0; i--) {
@@ -323,11 +319,7 @@ export function visibleLineIndices(
   return out;
 }
 
-export function headingHasChildren(
-  lines: string[],
-  line: number,
-  keywords: string[] = DEFAULT_TODO_KEYWORDS,
-): boolean {
+export function headingHasChildren(lines: string[], line: number, keywords: string[] = DEFAULT_TODO_KEYWORDS): boolean {
   if (headingLevelFast(lines[line] ?? '') === 0) return false;
   return subtreeEnd(lines, line, keywords) > line + 1;
 }
@@ -385,10 +377,7 @@ export function isSrcBlockEnd(line: string): boolean {
   return SRC_END_RE.test(line);
 }
 
-export function findCodeBlockAt(
-  lines: string[],
-  line: number,
-): CodeBlockInfo | null {
+export function findCodeBlockAt(lines: string[], line: number): CodeBlockInfo | null {
   let start = -1;
   for (let i = line; i >= 0; i--) {
     if (isSrcBlockEnd(lines[i] ?? '')) {

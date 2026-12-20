@@ -209,7 +209,10 @@ export class JojoStore {
         try {
           this.loadFileInternal(p, { silent: true });
         } catch (err) {
-          this.message = { text: `Cannot open ${p}: ${err instanceof Error ? err.message : String(err)}`, tone: 'error' };
+          this.message = {
+            text: `Cannot open ${p}: ${err instanceof Error ? err.message : String(err)}`,
+            tone: 'error',
+          };
         }
       } else {
         this.openDoc(this.makeDoc(p, [''], false));
@@ -385,53 +388,65 @@ export class JojoStore {
   }
 
   newFilePrompt(): void {
-    this.prompt('New file: ', displayPath(join(orgDir(), 'notes.org')), (value) => {
-      const raw = value.trim();
-      if (!raw) return;
-      const p = resolveUserPath(raw, this.promptBaseDir());
-      if (existsSync(p)) {
+    this.prompt(
+      'New file: ',
+      displayPath(join(orgDir(), 'notes.org')),
+      (value) => {
+        const raw = value.trim();
+        if (!raw) return;
+        const p = resolveUserPath(raw, this.promptBaseDir());
+        if (existsSync(p)) {
+          try {
+            if (statSync(p).isDirectory()) {
+              this.setMessage('Path is a directory', 'error');
+              this.emit();
+              return;
+            }
+          } catch {
+            // ignore
+          }
+          this.loadFile(p);
+          return;
+        }
+        this.openDoc(this.makeDoc(p, [''], false, true));
+        this.mode = 'editor';
+        this.setMessage(`New file: ${displayPath(p)} (not written until saved)`, 'info');
+        this.emit();
+      },
+      undefined,
+      {
+        replaceOnType: true,
+        complete: (v) => completePath(v, this.promptBaseDir()),
+      },
+    );
+  }
+
+  findFilePrompt(): void {
+    const def = displayPath(orgDir()) + '/';
+    this.prompt(
+      'Find file: ',
+      def,
+      (value) => {
+        const raw = value.trim();
+        if (!raw) return;
+        const p = resolveUserPath(raw, this.promptBaseDir());
         try {
-          if (statSync(p).isDirectory()) {
-            this.setMessage('Path is a directory', 'error');
-            this.emit();
+          if (existsSync(p) && statSync(p).isDirectory()) {
+            this.overlay = null;
+            this.openFilePicker();
             return;
           }
         } catch {
           // ignore
         }
-        this.loadFile(p);
-        return;
-      }
-      this.openDoc(this.makeDoc(p, [''], false, true));
-      this.mode = 'editor';
-      this.setMessage(`New file: ${displayPath(p)} (not written until saved)`, 'info');
-      this.emit();
-    }, undefined, {
-      replaceOnType: true,
-      complete: (v) => completePath(v, this.promptBaseDir()),
-    });
-  }
-
-  findFilePrompt(): void {
-    const def = displayPath(orgDir()) + '/';
-    this.prompt('Find file: ', def, (value) => {
-      const raw = value.trim();
-      if (!raw) return;
-      const p = resolveUserPath(raw, this.promptBaseDir());
-      try {
-        if (existsSync(p) && statSync(p).isDirectory()) {
-          this.overlay = null;
-          this.openFilePicker();
-          return;
-        }
-      } catch {
-        // ignore
-      }
-      this.openPathWithConfirm(p);
-    }, undefined, {
-      replaceOnType: true,
-      complete: (v) => completePath(v, this.promptBaseDir()),
-    });
+        this.openPathWithConfirm(p);
+      },
+      undefined,
+      {
+        replaceOnType: true,
+        complete: (v) => completePath(v, this.promptBaseDir()),
+      },
+    );
   }
 
   openFilePicker(): void {
@@ -490,25 +505,31 @@ export class JojoStore {
   private promptSaveAsFor(doc: DocState, onDone?: () => void): void {
     const baseDir = doc.path ? dirname(doc.path) : orgDir();
     const def = displayPath(doc.path ?? join(orgDir(), 'notes.org'));
-    this.prompt('Write file: ', def, (value) => {
-      const raw = value.trim();
-      if (!raw) return;
-      const p = resolveUserPath(raw, baseDir);
-      try {
-        if (existsSync(p) && statSync(p).isDirectory()) {
-          this.setMessage('Path is a directory', 'error');
-          this.emit();
-          return;
+    this.prompt(
+      'Write file: ',
+      def,
+      (value) => {
+        const raw = value.trim();
+        if (!raw) return;
+        const p = resolveUserPath(raw, baseDir);
+        try {
+          if (existsSync(p) && statSync(p).isDirectory()) {
+            this.setMessage('Path is a directory', 'error');
+            this.emit();
+            return;
+          }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
-      }
-      doc.path = p;
-      this.saveBuffer(doc, onDone);
-    }, undefined, {
-      replaceOnType: true,
-      complete: (v) => completePath(v, baseDir),
-    });
+        doc.path = p;
+        this.saveBuffer(doc, onDone);
+      },
+      undefined,
+      {
+        replaceOnType: true,
+        complete: (v) => completePath(v, baseDir),
+      },
+    );
   }
 
   writeFilePrompt(): void {
@@ -1631,7 +1652,10 @@ export class JojoStore {
     } else {
       let count = 0;
       for (let i = 0; i < doc.lines.length; i++) {
-        if (parseHeading(doc.lines[i], this.todoCfg.keywords) && headingHasChildren(doc.lines, i, this.todoCfg.keywords)) {
+        if (
+          parseHeading(doc.lines[i], this.todoCfg.keywords) &&
+          headingHasChildren(doc.lines, i, this.todoCfg.keywords)
+        ) {
           doc.folds.add(i);
           count++;
         }
@@ -1687,7 +1711,11 @@ export class JojoStore {
     this.emit();
   }
 
-  private setHeadingOnLine(doc: DocState, line: number, patch: { todo?: string; priority?: string; tags?: string[]; title?: string }): void {
+  private setHeadingOnLine(
+    doc: DocState,
+    line: number,
+    patch: { todo?: string; priority?: string; tags?: string[]; title?: string },
+  ): void {
     const info = parseHeading(doc.lines[line] ?? '', this.todoCfg.keywords);
     if (!info) return;
     const nextLine = rebuildHeading(info, patch);
@@ -1715,20 +1743,26 @@ export class JojoStore {
       return;
     }
     const line = h.line;
-    this.prompt('Tags (colon separated, empty clears): ', h.info.tags.join(':'), (value) => {
-      const d = this.doc;
-      if (!d) return;
-      const tags = value
-        .split(/[:\s]+/)
-        .map((t) => t.trim())
-        .filter(Boolean);
-      this.setHeadingOnLine(d, line, { tags });
-      this.setMessage(tags.length ? `Tags: :${tags.join(':')}:` : 'Tags cleared', 'success');
-      this.emit();
-    }, undefined, {
-      replaceOnType: true,
-      complete: (v) => completeTags(v, this.docTagList()),
-    });
+    this.prompt(
+      'Tags (colon separated, empty clears): ',
+      h.info.tags.join(':'),
+      (value) => {
+        const d = this.doc;
+        if (!d) return;
+        const tags = value
+          .split(/[:\s]+/)
+          .map((t) => t.trim())
+          .filter(Boolean);
+        this.setHeadingOnLine(d, line, { tags });
+        this.setMessage(tags.length ? `Tags: :${tags.join(':')}:` : 'Tags cleared', 'success');
+        this.emit();
+      },
+      undefined,
+      {
+        replaceOnType: true,
+        complete: (v) => completeTags(v, this.docTagList()),
+      },
+    );
   }
 
   setPriorityPrompt(): void {
@@ -1741,22 +1775,28 @@ export class JojoStore {
       return;
     }
     const line = h.line;
-    this.prompt('Priority [#A/B/C, empty clears]: ', h.info.priority ?? '', (value) => {
-      const d = this.doc;
-      if (!d) return;
-      const v = value.trim().toUpperCase();
-      if (v && !/^[A-Z0-9]$/.test(v)) {
-        this.setMessage('Priority must be one character A-Z or 0-9', 'error');
+    this.prompt(
+      'Priority [#A/B/C, empty clears]: ',
+      h.info.priority ?? '',
+      (value) => {
+        const d = this.doc;
+        if (!d) return;
+        const v = value.trim().toUpperCase();
+        if (v && !/^[A-Z0-9]$/.test(v)) {
+          this.setMessage('Priority must be one character A-Z or 0-9', 'error');
+          this.emit();
+          return;
+        }
+        this.setHeadingOnLine(d, line, { priority: v || undefined });
+        this.setMessage(v ? `Priority [#${v}]` : 'Priority cleared', 'success');
         this.emit();
-        return;
-      }
-      this.setHeadingOnLine(d, line, { priority: v || undefined });
-      this.setMessage(v ? `Priority [#${v}]` : 'Priority cleared', 'success');
-      this.emit();
-    }, undefined, {
-      replaceOnType: true,
-      complete: completePriority,
-    });
+      },
+      undefined,
+      {
+        replaceOnType: true,
+        complete: completePriority,
+      },
+    );
   }
 
   private planningPrompt(kind: 'SCHEDULED' | 'DEADLINE'): void {
@@ -1772,26 +1812,32 @@ export class JojoStore {
     const plan = this.findPlanningForHeading(doc, line);
     const existing = kind === 'SCHEDULED' ? plan?.plan?.scheduledRaw : plan?.plan?.deadlineRaw;
     const label = kind === 'SCHEDULED' ? 'Scheduled' : 'Deadline';
-    this.prompt(`${label} (YYYY-MM-DD, today, +3d, empty clears): `, existing ?? '', (value) => {
-      const d = this.doc;
-      if (!d) return;
-      const raw = value.trim();
-      let date: Date | null = null;
-      if (raw) {
-        date = parseDateInput(raw);
-        if (!date) {
-          this.setMessage(`Invalid date: ${raw}`, 'error');
-          this.emit();
-          return;
+    this.prompt(
+      `${label} (YYYY-MM-DD, today, +3d, empty clears): `,
+      existing ?? '',
+      (value) => {
+        const d = this.doc;
+        if (!d) return;
+        const raw = value.trim();
+        let date: Date | null = null;
+        if (raw) {
+          date = parseDateInput(raw);
+          if (!date) {
+            this.setMessage(`Invalid date: ${raw}`, 'error');
+            this.emit();
+            return;
+          }
         }
-      }
-      this.setPlanning(d, line, kind, date, raw);
-      this.setMessage(date ? `${label}: ${formatOrgDate(date)}` : `${label} cleared`, 'success');
-      this.emit();
-    }, undefined, {
-      replaceOnType: true,
-      complete: completeDate,
-    });
+        this.setPlanning(d, line, kind, date, raw);
+        this.setMessage(date ? `${label}: ${formatOrgDate(date)}` : `${label} cleared`, 'success');
+        this.emit();
+      },
+      undefined,
+      {
+        replaceOnType: true,
+        complete: completeDate,
+      },
+    );
   }
 
   schedulePrompt(): void {
@@ -1818,7 +1864,13 @@ export class JojoStore {
     return null;
   }
 
-  private setPlanning(doc: DocState, headingLine: number, kind: 'SCHEDULED' | 'DEADLINE', date: Date | null, rawInput: string): void {
+  private setPlanning(
+    doc: DocState,
+    headingLine: number,
+    kind: 'SCHEDULED' | 'DEADLINE',
+    date: Date | null,
+    rawInput: string,
+  ): void {
     const existing = this.findPlanningForHeading(doc, headingLine);
     const plan = existing?.plan ?? {};
     const withTime = rawInput.includes(':');
@@ -1845,7 +1897,8 @@ export class JojoStore {
     }
     this.applyLinesDiff(doc, next);
     doc.modified = true;
-    const cursorLine = doc.cursor.line > headingLine ? doc.cursor.line + (next.length - doc.lines.length) : doc.cursor.line;
+    const cursorLine =
+      doc.cursor.line > headingLine ? doc.cursor.line + (next.length - doc.lines.length) : doc.cursor.line;
     doc.cursor.line = clamp(cursorLine, 0, doc.lines.length - 1);
     this.ensureCursorVisible(doc);
   }
@@ -2162,7 +2215,9 @@ export class JojoStore {
     lines.push('');
     lines.push(`Today: ${formatHM(todayTotal)}`);
     if (this.activeClock) {
-      lines.push(`Running clock since ${new Date(this.activeClock.startMs).toTimeString().slice(0, 5)} (${formatHM(Date.now() - this.activeClock.startMs)})`);
+      lines.push(
+        `Running clock since ${new Date(this.activeClock.startMs).toTimeString().slice(0, 5)} (${formatHM(Date.now() - this.activeClock.startMs)})`,
+      );
     }
     this.showOutput('Clock report', lines);
   }
@@ -2215,10 +2270,15 @@ export class JojoStore {
     }
     const title = `Code result — ${block.lang || 'shell'} · ${result.ok ? 'ok' : 'failed'} · ${result.durationMs}ms`;
     const displayLines = result.ok
-      ? outputLines.length ? outputLines : ['(no output)']
+      ? outputLines.length
+        ? outputLines
+        : ['(no output)']
       : [result.error ?? `Exit code ${result.exitCode}`, ...outputLines].filter(Boolean);
     this.showOutput(title, displayLines);
-    this.setMessage(result.ok ? `Executed in ${result.durationMs}ms` : `Execution failed (exit ${result.exitCode ?? 'error'})`, result.ok ? 'success' : 'error');
+    this.setMessage(
+      result.ok ? `Executed in ${result.durationMs}ms` : `Execution failed (exit ${result.exitCode ?? 'error'})`,
+      result.ok ? 'success' : 'error',
+    );
     this.emit();
   }
 
@@ -2351,45 +2411,279 @@ export class JojoStore {
 
   getCommands(): PaletteCommand[] {
     return [
-      { id: 'save-buffer', name: 'save-buffer', keys: 'C-x C-s', description: 'Save the current file', run: () => this.save() },
-      { id: 'write-file', name: 'write-file', keys: 'C-x C-w', description: 'Save under a different path', run: () => this.writeFilePrompt() },
-      { id: 'find-file', name: 'find-file', keys: 'C-x C-f', description: 'Open a file by path', run: () => this.findFilePrompt() },
-      { id: 'new-file', name: 'new-file', keys: 'C-x C-n', description: 'Create a new org buffer', run: () => this.newFilePrompt() },
-      { id: 'open-file-picker', name: 'open-file-picker', keys: 'C-x C-d', description: 'Browse org files in ~/org', run: () => this.openFilePicker() },
-      { id: 'other-buffer', name: 'other-buffer', keys: 'C-x o', description: 'Switch to the next open buffer', run: () => this.otherBuffer() },
-      { id: 'next-tab', name: 'next-tab', keys: 'C-x RIGHT', description: 'Switch to the next tab in the tab bar', run: () => this.cycleBuffer(1) },
-      { id: 'previous-tab', name: 'previous-tab', keys: 'C-x LEFT', description: 'Switch to the previous tab in the tab bar', run: () => this.cycleBuffer(-1) },
-      { id: 'switch-to-buffer', name: 'switch-to-buffer', keys: 'M-1…M-9', description: 'Pick an open tab from the tab bar', run: () => this.switchToBufferPrompt() },
-      { id: 'close-tab', name: 'close-tab', keys: 'C-x k', description: 'Close a tab (asks to save unsaved changes)', run: () => this.killBuffer() },
-      { id: 'kill-buffer', name: 'kill-buffer', keys: 'C-x k', description: 'Close the current buffer', run: () => this.killBuffer() },
-      { id: 'agenda', name: 'org-agenda', keys: 'C-c C-a', description: 'Show agenda across ~/org', run: () => this.openAgenda() },
-      { id: 'cycle-todo', name: 'org-todo', keys: 'C-c C-t', description: 'Cycle TODO state on heading', run: () => this.cycleTodoAtCursor() },
-      { id: 'set-tags', name: 'org-set-tags', keys: 'C-c C-q', description: 'Edit heading tags', run: () => this.setTagsPrompt() },
-      { id: 'set-priority', name: 'org-priority', keys: 'C-c C-,', description: 'Set heading priority', run: () => this.setPriorityPrompt() },
-      { id: 'schedule', name: 'org-schedule', keys: 'C-c C-s', description: 'Schedule the heading', run: () => this.schedulePrompt() },
-      { id: 'deadline', name: 'org-deadline', keys: 'C-c C-d', description: 'Set a deadline', run: () => this.deadlinePrompt() },
-      { id: 'clock-in', name: 'org-clock-in', keys: 'C-c C-x C-i', description: 'Start clocking under this heading', run: () => this.clockIn() },
-      { id: 'clock-out', name: 'org-clock-out', keys: 'C-c C-x C-o', description: 'Stop the running clock', run: () => this.clockOut() },
-      { id: 'clock-report', name: 'org-clock-report', keys: 'C-c C-x C-r', description: 'Show time clocked per heading', run: () => this.clockReport() },
-      { id: 'toggle-checkbox', name: 'org-toggle-checkbox', keys: 'C-c C-c', description: 'Toggle checkbox on list item', run: () => this.toggleCheckboxAtCursor() },
-      { id: 'context', name: 'org-ctrl-c-ctrl-c', keys: 'C-c C-c', description: 'Align/recalc table, run code block, toggle checkbox', run: () => this.runContextAction() },
-      { id: 'table-align', name: 'org-table-align', keys: 'C-c C-c', description: 'Align the table at point', run: () => this.tableAlign() },
-      { id: 'table-add-row', name: 'org-table-insert-row', keys: 'M-RET', description: 'Insert a table row', run: () => this.tableInsertRow('below') },
-      { id: 'table-delete-row', name: 'org-table-delete-row', keys: '', description: 'Delete current table row', run: () => this.tableDeleteRow() },
-      { id: 'table-add-column', name: 'org-table-insert-column', keys: '', description: 'Insert a table column to the right', run: () => this.tableAddColumn() },
-      { id: 'table-delete-column', name: 'org-table-delete-column', keys: '', description: 'Delete current table column', run: () => this.tableDeleteColumn() },
-      { id: 'table-recalc', name: 'org-table-recalculate', keys: 'C-c C-c', description: 'Evaluate #+TBLFM formulas', run: () => this.tableRecalculate() },
-      { id: 'execute-block', name: 'org-babel-execute-src-block', keys: 'C-c C-c', description: 'Execute the code block at point', run: () => void this.executeBlockAtCursor() },
-      { id: 'toggle-fold', name: 'org-cycle', keys: 'TAB', description: 'Fold/unfold heading at point', run: () => this.toggleFoldAtCursor() },
-      { id: 'fold-all', name: 'org-shifttab', keys: 'S-TAB', description: 'Cycle global folds', run: () => this.foldCycleAll() },
-      { id: 'toggle-line-numbers', name: 'toggle-line-numbers', keys: '', description: 'Toggle absolute line numbers in the editor', run: () => this.toggleLineNumbers() },
-      { id: 'search', name: 'isearch-forward', keys: 'C-s', description: 'Incremental search in buffer', run: () => this.startSearch() },
-      { id: 'goto-line', name: 'goto-line', keys: '', description: 'Jump to a line number', run: () => this.gotoLinePrompt() },
-      { id: 'promote', name: 'org-do-promote', keys: 'M-LEFT', description: 'Promote heading', run: () => this.promoteDemoteHeading(-1) },
-      { id: 'demote', name: 'org-do-demote', keys: 'M-RIGHT', description: 'Demote heading', run: () => this.promoteDemoteHeading(1) },
-      { id: 'welcome', name: 'welcome-screen', keys: '', description: 'Return to the welcome screen', run: () => this.showWelcome() },
-      { id: 'help', name: 'jojo-help', keys: 'C-h', description: 'Show keybindings and help', run: () => this.openHelp() },
-      { id: 'quit', name: 'save-buffers-kill-terminal', keys: 'C-x C-c', description: 'Quit JOJO', run: () => this.requestQuit() },
+      {
+        id: 'save-buffer',
+        name: 'save-buffer',
+        keys: 'C-x C-s',
+        description: 'Save the current file',
+        run: () => this.save(),
+      },
+      {
+        id: 'write-file',
+        name: 'write-file',
+        keys: 'C-x C-w',
+        description: 'Save under a different path',
+        run: () => this.writeFilePrompt(),
+      },
+      {
+        id: 'find-file',
+        name: 'find-file',
+        keys: 'C-x C-f',
+        description: 'Open a file by path',
+        run: () => this.findFilePrompt(),
+      },
+      {
+        id: 'new-file',
+        name: 'new-file',
+        keys: 'C-x C-n',
+        description: 'Create a new org buffer',
+        run: () => this.newFilePrompt(),
+      },
+      {
+        id: 'open-file-picker',
+        name: 'open-file-picker',
+        keys: 'C-x C-d',
+        description: 'Browse org files in ~/org',
+        run: () => this.openFilePicker(),
+      },
+      {
+        id: 'other-buffer',
+        name: 'other-buffer',
+        keys: 'C-x o',
+        description: 'Switch to the next open buffer',
+        run: () => this.otherBuffer(),
+      },
+      {
+        id: 'next-tab',
+        name: 'next-tab',
+        keys: 'C-x RIGHT',
+        description: 'Switch to the next tab in the tab bar',
+        run: () => this.cycleBuffer(1),
+      },
+      {
+        id: 'previous-tab',
+        name: 'previous-tab',
+        keys: 'C-x LEFT',
+        description: 'Switch to the previous tab in the tab bar',
+        run: () => this.cycleBuffer(-1),
+      },
+      {
+        id: 'switch-to-buffer',
+        name: 'switch-to-buffer',
+        keys: 'M-1…M-9',
+        description: 'Pick an open tab from the tab bar',
+        run: () => this.switchToBufferPrompt(),
+      },
+      {
+        id: 'close-tab',
+        name: 'close-tab',
+        keys: 'C-x k',
+        description: 'Close a tab (asks to save unsaved changes)',
+        run: () => this.killBuffer(),
+      },
+      {
+        id: 'kill-buffer',
+        name: 'kill-buffer',
+        keys: 'C-x k',
+        description: 'Close the current buffer',
+        run: () => this.killBuffer(),
+      },
+      {
+        id: 'agenda',
+        name: 'org-agenda',
+        keys: 'C-c C-a',
+        description: 'Show agenda across ~/org',
+        run: () => this.openAgenda(),
+      },
+      {
+        id: 'cycle-todo',
+        name: 'org-todo',
+        keys: 'C-c C-t',
+        description: 'Cycle TODO state on heading',
+        run: () => this.cycleTodoAtCursor(),
+      },
+      {
+        id: 'set-tags',
+        name: 'org-set-tags',
+        keys: 'C-c C-q',
+        description: 'Edit heading tags',
+        run: () => this.setTagsPrompt(),
+      },
+      {
+        id: 'set-priority',
+        name: 'org-priority',
+        keys: 'C-c C-,',
+        description: 'Set heading priority',
+        run: () => this.setPriorityPrompt(),
+      },
+      {
+        id: 'schedule',
+        name: 'org-schedule',
+        keys: 'C-c C-s',
+        description: 'Schedule the heading',
+        run: () => this.schedulePrompt(),
+      },
+      {
+        id: 'deadline',
+        name: 'org-deadline',
+        keys: 'C-c C-d',
+        description: 'Set a deadline',
+        run: () => this.deadlinePrompt(),
+      },
+      {
+        id: 'clock-in',
+        name: 'org-clock-in',
+        keys: 'C-c C-x C-i',
+        description: 'Start clocking under this heading',
+        run: () => this.clockIn(),
+      },
+      {
+        id: 'clock-out',
+        name: 'org-clock-out',
+        keys: 'C-c C-x C-o',
+        description: 'Stop the running clock',
+        run: () => this.clockOut(),
+      },
+      {
+        id: 'clock-report',
+        name: 'org-clock-report',
+        keys: 'C-c C-x C-r',
+        description: 'Show time clocked per heading',
+        run: () => this.clockReport(),
+      },
+      {
+        id: 'toggle-checkbox',
+        name: 'org-toggle-checkbox',
+        keys: 'C-c C-c',
+        description: 'Toggle checkbox on list item',
+        run: () => this.toggleCheckboxAtCursor(),
+      },
+      {
+        id: 'context',
+        name: 'org-ctrl-c-ctrl-c',
+        keys: 'C-c C-c',
+        description: 'Align/recalc table, run code block, toggle checkbox',
+        run: () => this.runContextAction(),
+      },
+      {
+        id: 'table-align',
+        name: 'org-table-align',
+        keys: 'C-c C-c',
+        description: 'Align the table at point',
+        run: () => this.tableAlign(),
+      },
+      {
+        id: 'table-add-row',
+        name: 'org-table-insert-row',
+        keys: 'M-RET',
+        description: 'Insert a table row',
+        run: () => this.tableInsertRow('below'),
+      },
+      {
+        id: 'table-delete-row',
+        name: 'org-table-delete-row',
+        keys: '',
+        description: 'Delete current table row',
+        run: () => this.tableDeleteRow(),
+      },
+      {
+        id: 'table-add-column',
+        name: 'org-table-insert-column',
+        keys: '',
+        description: 'Insert a table column to the right',
+        run: () => this.tableAddColumn(),
+      },
+      {
+        id: 'table-delete-column',
+        name: 'org-table-delete-column',
+        keys: '',
+        description: 'Delete current table column',
+        run: () => this.tableDeleteColumn(),
+      },
+      {
+        id: 'table-recalc',
+        name: 'org-table-recalculate',
+        keys: 'C-c C-c',
+        description: 'Evaluate #+TBLFM formulas',
+        run: () => this.tableRecalculate(),
+      },
+      {
+        id: 'execute-block',
+        name: 'org-babel-execute-src-block',
+        keys: 'C-c C-c',
+        description: 'Execute the code block at point',
+        run: () => void this.executeBlockAtCursor(),
+      },
+      {
+        id: 'toggle-fold',
+        name: 'org-cycle',
+        keys: 'TAB',
+        description: 'Fold/unfold heading at point',
+        run: () => this.toggleFoldAtCursor(),
+      },
+      {
+        id: 'fold-all',
+        name: 'org-shifttab',
+        keys: 'S-TAB',
+        description: 'Cycle global folds',
+        run: () => this.foldCycleAll(),
+      },
+      {
+        id: 'toggle-line-numbers',
+        name: 'toggle-line-numbers',
+        keys: '',
+        description: 'Toggle absolute line numbers in the editor',
+        run: () => this.toggleLineNumbers(),
+      },
+      {
+        id: 'search',
+        name: 'isearch-forward',
+        keys: 'C-s',
+        description: 'Incremental search in buffer',
+        run: () => this.startSearch(),
+      },
+      {
+        id: 'goto-line',
+        name: 'goto-line',
+        keys: '',
+        description: 'Jump to a line number',
+        run: () => this.gotoLinePrompt(),
+      },
+      {
+        id: 'promote',
+        name: 'org-do-promote',
+        keys: 'M-LEFT',
+        description: 'Promote heading',
+        run: () => this.promoteDemoteHeading(-1),
+      },
+      {
+        id: 'demote',
+        name: 'org-do-demote',
+        keys: 'M-RIGHT',
+        description: 'Demote heading',
+        run: () => this.promoteDemoteHeading(1),
+      },
+      {
+        id: 'welcome',
+        name: 'welcome-screen',
+        keys: '',
+        description: 'Return to the welcome screen',
+        run: () => this.showWelcome(),
+      },
+      {
+        id: 'help',
+        name: 'jojo-help',
+        keys: 'C-h',
+        description: 'Show keybindings and help',
+        run: () => this.openHelp(),
+      },
+      {
+        id: 'quit',
+        name: 'save-buffers-kill-terminal',
+        keys: 'C-x C-c',
+        description: 'Quit JOJO',
+        run: () => this.requestQuit(),
+      },
     ];
   }
 
